@@ -118,7 +118,8 @@ ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_releas
 ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_release=$RELEASE"
 ```
 
-Include `localhost` in any `--limit` so the controller can complete the preflight.
+Include `localhost` and at least one node from the selected cluster in any `--limit`, for example
+`--limit localhost,artemis_staging1_agents`. Quote release tags such as `"10.10"` in YAML and JSON to preserve the minor version.
 For CI artifacts, use `-e "artemis_war_directory=$ABSOLUTE_ARTIFACT_DIRECTORY"` in place of the release argument.
 The directory must contain the named executables and their `SHA256SUMS`. To roll back all nodes to a universal WAR, add
 `-e artemis_universal_rollback=true`. A release without a manifest must have a GitHub SHA-256 asset digest for this option.

@@ -1,6 +1,6 @@
 ---
 - name: Check inventory and binaries before updating any service
-  hosts: localhost
+  hosts: "localhost:{{ artemis_node_group }}"
   connection: local
   gather_facts: false
   any_errors_fatal: true
@@ -11,15 +11,23 @@
     agent_hosts: "{{ groups[artemis_agent_group] }}"
     filenames: "{{ ['Artemis.war'] if artemis_universal_rollback | default(false) | bool else ['Artemis-core.war', 'Artemis-buildagent.war'] }}"
     update_plays: "{{ lookup('ansible.builtin.file', artemis_update_playbook) | from_yaml }}"
+  pre_tasks:
+    # Keep the original play selection in ansible_play_hosts_all for validating --limit.
+    - name: Run artifact checks only on the controller
+      ansible.builtin.meta: end_host
+      when: inventory_hostname != 'localhost'
+
   tasks:
     - name: Check that the update playbook targets exactly this inventory group
       ansible.builtin.assert:
         that:
           - artemis_cluster in ['artemis_staging1', 'artemis_staging2', 'artemis_production']
+          - target_hosts | intersect(ansible_play_hosts_all) | length > 0
           - update_plays | length == 1
           - update_plays[0].hosts == artemis_node_group
           - (artemis_war_directory is defined) != (artemis_release is defined)
-          - artemis_release is not defined or artemis_release is match('^[0-9]+\.[0-9]+(\.[0-9]+)?\Z')
+          - artemis_war_directory is not defined or (artemis_war_directory is string and artemis_war_directory is abs)
+          - artemis_release is not defined or (artemis_release is string and artemis_release is match('^[0-9]+\.[0-9]+(\.[0-9]+)?\Z'))
           - core_hosts | length > 0
           - agent_hosts | length > 0
           - core_hosts | intersect(agent_hosts) | length == 0
@@ -49,6 +57,14 @@
           vars:
             manifest: "{{ lookup('ansible.builtin.file', artemis_war_directory ~ '/SHA256SUMS').splitlines() }}"
             entries: "{{ manifest | select('match', '^[0-9a-f]{64} [ *]' ~ (item.item | regex_escape) ~ '$') | list }}"
+
+        - name: Pass each verified local checksum to the host staging the executable
+          ansible.builtin.set_fact:
+            artemis_war_digests: "{{ artemis_war_digests | default({}) | combine({binary.item: 'sha256:' ~ binary.stat.checksum}) }}"
+          loop: "{{ binaries.results }}"
+          loop_control:
+            loop_var: binary
+            label: "{{ binary.item }}"
 
     - name: Verify every role WAR is published with its expected digest before a release update
       when: artemis_release is defined
@@ -82,7 +98,7 @@
 
         - name: Make the checked release digests available to the download role
           ansible.builtin.set_fact:
-            artemis_release_digests: "{{ dict(release_assets | map(attribute='name') | zip(release_assets | map(attribute='digest'))) }}"
+            artemis_war_digests: "{{ dict(release_assets | map(attribute='name') | zip(release_assets | map(attribute='digest'))) }}"
           vars:
             release_assets: "{{ release_response.json.assets | selectattr('name', 'in', filenames) | list }}"
 

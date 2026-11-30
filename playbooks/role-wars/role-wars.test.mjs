@@ -53,7 +53,7 @@ test('select and verify systemd WARs before entering the external update playboo
     async function setup(cluster, malformed = '') {
         const core = cluster + '_core';
         const agent = cluster + (cluster === 'artemis_production' ? '_buildagent' : '_agents');
-        await writeFile(inventory, `[${core}]\ncore1\n[${agent}]\nagent1\n${malformed}\n[${cluster}_nodes:children]\n${core}\n${agent}\n[all:vars]\nansible_connection=local\n`);
+        await writeFile(inventory, `[${core}]\ncore1\n[${agent}]\nagent1\n${malformed}\n[${cluster}_nodes:children]\n${core}\n${agent}\n[other_cluster]\nother1\n[all:vars]\nansible_connection=local\n`);
         await writeFile(
             playbook,
             `
@@ -67,7 +67,7 @@ test('select and verify systemd WARs before entering the external update playboo
         that:
           - artemis_version == (artemis_release if artemis_release is defined else artemis_war_directory ~ '/' ~ expected)
           - artemis_release is not defined or artemis_war_url == artemis_release_base ~ '/' ~ expected
-          - artemis_release is not defined or artemis_war_checksum == 'sha256:' ~ (expected | hash('sha256'))
+          - artemis_war_checksum == 'sha256:' ~ (expected | hash('sha256'))
     - ansible.builtin.copy:
         content: reached
         dest: "${marker}"
@@ -102,7 +102,9 @@ test('select and verify systemd WARs before entering the external update playboo
         await deploy(cluster, { artemis_war_directory: dir });
     }
     await deploy('artemis_production', { artemis_war_directory: dir, artemis_universal_rollback: true });
-    await deploy('artemis_production', { artemis_release: '10.9' });
+    await deploy('artemis_production', { artemis_war_directory: dir }, ['--limit', 'localhost,agent1']);
+    await deploy('artemis_production', { artemis_war_directory: dir }, ['--tags', 'preflight', '--limit', 'localhost,agent1']);
+    await deploy('artemis_production', { artemis_release: '10.10' });
     await deploy('artemis_production', { artemis_release: '10.8', artemis_universal_rollback: true });
     manifestAvailable = false;
     await deploy('artemis_production', { artemis_release: '10.7', artemis_universal_rollback: true });
@@ -113,6 +115,12 @@ test('select and verify systemd WARs before entering the external update playboo
         await assert.rejects(deploy('artemis_production', inputs));
         await assert.rejects(readFile(marker), { code: 'ENOENT' });
     }
+    // Ansible otherwise exits successfully when only the controller matches the limit.
+    await assert.rejects(deploy('artemis_production', { artemis_war_directory: dir }, ['--limit', 'localhost,other1']));
+    await assert.rejects(readFile(marker), { code: 'ENOENT' });
+    // A JSON/YAML number loses significant digits in tags like 10.10.
+    await rejectsBeforeRestart({ artemis_release: 10.1, artemis_universal_rollback: true });
+    await rejectsBeforeRestart({ artemis_war_directory: '.' });
     // Limiting a play to a node skips localhost. The update play must fail before it can install a WAR.
     await assert.rejects(deploy('artemis_production', { artemis_war_directory: dir }, ['--limit', 'core1']));
     await assert.rejects(readFile(marker), { code: 'ENOENT' });
