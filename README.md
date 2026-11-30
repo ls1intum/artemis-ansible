@@ -107,6 +107,23 @@ ansible-playbook playbooks/<server>/nodes-version-update.yml -e artemis_version=
 ansible-playbook playbooks/artemis-production/production-nodes-version-update.yml -e artemis_version=<version> # For production
 ```
 
+For a release with dedicated core and build-agent WARs, run the inventory's wrapper from the checkout root.
+Choose the cluster and matching version-update playbook for staging1, staging2 or production.
+
+```bash
+wrapper=playbooks/role-wars
+update="$PWD/playbooks/artemis-staging1/nodes-version-update.yml"
+args=(-e "@$wrapper/role-wars.yml" -e artemis_cluster=artemis_staging1 -e "artemis_update_playbook=$update")
+ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_release=$RELEASE" --tags preflight
+ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_release=$RELEASE"
+```
+
+For CI artifacts, use `-e "artemis_war_directory=$ABSOLUTE_ARTIFACT_DIRECTORY"` in place of the release argument.
+The directory must contain the named executables and their `SHA256SUMS`. To roll back all nodes to a universal WAR, add
+`-e artemis_universal_rollback=true`. A release without a manifest must have a GitHub SHA-256 asset digest for this option.
+For an older release without either, supply an independently verified local universal WAR and its checksum manifest.
+
+
 The `<version>` variable can be set to a specific [GitHub release tag](https://github.com/ls1intum/Artemis/releases) — either 3-segment (`9.1.2`) or 2-segment (`9.2`) — or to an absolute path to a local Artemis executable (e.g., `/home/user/Artemis.war`).
 
 > **YAML quoting (important for 2-segment tags):** when recording a 2-segment version inside a `group_vars` or `host_vars` file, always quote it: `artemis_version: "9.2"`. Without quotes YAML parses `9.2` as a float and `9.10` silently becomes `9.1`. Passing `-e artemis_version=9.2` on the command line (`key=value` form) is string-safe, but inline JSON/YAML-form extra-vars (`-e '{"artemis_version": 9.2}'`) still need explicit quoting.
