@@ -86,5 +86,9 @@
           vars:
             release_assets: "{{ release_response.json.assets | selectattr('name', 'in', filenames) | list }}"
 
+    - name: Release the verified version to the inventory update play
+      ansible.builtin.set_fact:
+        artemis_role_wars_verified: true
+
 - name: Update Artemis with the collection's systemd ordering and backup
   ansible.builtin.import_playbook: "{{ artemis_update_playbook }}"

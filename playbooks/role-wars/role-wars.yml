@@ -9,6 +9,9 @@ artemis_role_filename: >-
      ('Artemis-core.war' if artemis_core_group in group_names else 'Artemis-buildagent.war') }}
 artemis_release_base: "https://github.com/ls1intum/Artemis/releases/download/{{ artemis_release }}"
 artemis_release_metadata_url: "https://api.github.com/repos/ls1intum/Artemis/releases/tags/{{ artemis_release }}"
-artemis_version: "{{ artemis_release if artemis_release is defined else artemis_war_directory ~ '/' ~ artemis_role_filename }}"
+# All three update plays reject an empty version before reaching the systemd role.
+artemis_version: >-
+  {{ (artemis_release if artemis_release is defined else artemis_war_directory ~ '/' ~ artemis_role_filename)
+     if hostvars['localhost'].artemis_role_wars_verified | default(false) else '' }}
 artemis_war_url: "{{ artemis_release_base }}/{{ artemis_role_filename }}"
 artemis_war_checksum: "{{ hostvars['localhost'].artemis_release_digests[artemis_role_filename] }}"

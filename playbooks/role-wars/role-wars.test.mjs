@@ -75,10 +75,11 @@ test('select and verify systemd WARs before entering the external update playboo
 `,
         );
     }
-    async function deploy(cluster, inputs) {
+    async function deploy(cluster, inputs, options = []) {
         await run(
             'ansible-playbook',
             [
+                ...options,
                 '-i',
                 inventory,
                 join(directory, 'deploy-role-wars.yml'),
@@ -112,6 +113,9 @@ test('select and verify systemd WARs before entering the external update playboo
         await assert.rejects(deploy('artemis_production', inputs));
         await assert.rejects(readFile(marker), { code: 'ENOENT' });
     }
+    // Limiting a play to a node skips localhost. The update play must fail before it can install a WAR.
+    await assert.rejects(deploy('artemis_production', { artemis_war_directory: dir }, ['--limit', 'core1']));
+    await assert.rejects(readFile(marker), { code: 'ENOENT' });
     await rejectsBeforeRestart({ artemis_release: '10.9' });
     githubDigestCorrect = false;
     await rejectsBeforeRestart({ artemis_release: '10.7', artemis_universal_rollback: true });
