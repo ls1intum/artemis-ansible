@@ -11,4 +11,4 @@ skip_list:
 # Static imports are resolved during syntax checking, before inventory selection.
 extra_vars:
   artemis_node_group: artemis_staging1_nodes
-  artemis_update_playbook: ../artemis-staging1/nodes-version-update.yml
+  artemis_cluster_update_playbook: ../artemis-staging1/nodes-version-update.yml

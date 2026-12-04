@@ -109,6 +109,7 @@ ansible-playbook playbooks/artemis-production/production-nodes-version-update.ym
 
 For a release with dedicated core and build-agent WARs, run the inventory's wrapper from the checkout root.
 Choose the cluster and matching version-update playbook for staging1, staging2 or production.
+Preflight checks that the configured path identifies that cluster’s version-update playbook.
 
 ```bash
 wrapper=playbooks/role-wars

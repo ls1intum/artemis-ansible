@@ -1,6 +1,7 @@
 ---
 - name: Check inventory and binaries before updating any service
-  hosts: "localhost:{{ artemis_node_group }}"
+  # Include every limited host so a limit outside the cluster also reaches the controller check.
+  hosts: "localhost:{{ 'all' if ansible_limit is defined else artemis_node_group }}"
   connection: local
   gather_facts: false
   any_errors_fatal: true
@@ -10,18 +11,27 @@
     core_hosts: "{{ groups[artemis_core_group] }}"
     agent_hosts: "{{ groups[artemis_agent_group] }}"
     filenames: "{{ ['Artemis.war'] if artemis_universal_rollback | default(false) | bool else ['Artemis-core.war', 'Artemis-buildagent.war'] }}"
-    update_plays: "{{ lookup('ansible.builtin.file', artemis_update_playbook) | from_yaml }}"
+    update_plays: "{{ lookup('ansible.builtin.file', artemis_cluster_update_playbook) | from_yaml }}"
   pre_tasks:
+    - name: Require localhost in the preflight limit
+      ansible.builtin.fail:
+        msg: Include localhost and at least one node from the selected cluster in --limit.
+      when: "'localhost' not in ansible_play_hosts_all"
+
     # Keep the original play selection in ansible_play_hosts_all for validating --limit.
     - name: Run artifact checks only on the controller
       ansible.builtin.meta: end_host
       when: inventory_hostname != 'localhost'
 
   tasks:
+    - name: Match the configured update playbook to the cluster
+      ansible.builtin.assert:
+        that: artemis_update_playbook | realpath == (playbook_dir ~ '/' ~ artemis_cluster_update_playbook) | realpath
+        fail_msg: "The selected cluster requires {{ artemis_cluster_update_playbook }}."
+
     - name: Check that the update playbook targets exactly this inventory group
       ansible.builtin.assert:
         that:
-          - artemis_cluster in ['artemis_staging1', 'artemis_staging2', 'artemis_production']
           - target_hosts | intersect(ansible_play_hosts_all) | length > 0
           - update_plays | length == 1
           - update_plays[0].hosts == artemis_node_group
@@ -107,4 +117,4 @@
         artemis_role_wars_verified: true
 
 - name: Update Artemis with the collection's systemd ordering and backup
-  ansible.builtin.import_playbook: "{{ artemis_update_playbook }}"
+  ansible.builtin.import_playbook: "{{ artemis_cluster_update_playbook }}"
