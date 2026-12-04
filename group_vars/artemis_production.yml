@@ -24,7 +24,7 @@ weaviate:
   collection_prefix: "Artemis_prod_"
 
 theia:
-  portal_url: https://theia.artemis.cit.tum.de
+  portal_url: https://eduide.aet.cit.tum.de
   images:
     java:
       Java-17: "java-17"
