@@ -24,7 +24,7 @@
         certbot_certs:
           - domains: "{{ (servers | map(attribute='name') | map('split', ' ') | flatten | list) + (redirects | map(attribute='name') | map('split', ' ') | flatten | list) }}"
         certbot_create_standalone_stop_services:
-        certbot_create_command: "{{ certbot_script }} certonly --nginx --noninteractive --agree-tos --email {{ cert_item.email | default(certbot_admin_email) }} -d {{ cert_item.domains | join(',') }}"
+        certbot_create_command: "{{ certbot_script }} certonly --nginx --noninteractive --agree-tos --key-type ecdsa --elliptic-curve secp384r1 --email {{ cert_item.email | default(certbot_admin_email) }} -d {{ cert_item.domains | join(',') }}"
 
     - role: ls1intum.artemis.firewall
       tags: firewall
