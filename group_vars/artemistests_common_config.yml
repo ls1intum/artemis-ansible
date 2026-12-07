@@ -54,33 +54,29 @@ artemis_rate_limit:
 
 # LLM catalog and preset assignments (https://docs.artemis.tum.de/admin/llm-configuration), for every test server,
 # kept in one place. Assignments of modules that are off on a server are not read there.
-# llm_api_key is defined per test server; artemistestmigration has none, and its only LLM module, Deimos, uses logosdeimos.
+# llm_api_key is defined per test server; artemistestmigration has none and falls back to the Deimos key, because Deimos is its only LLM module.
 artemis_llm:
   endpoints:
     logos:
       base-url: https://logos.aet.cit.tum.de/v1
-      api-key: "{{ llm_api_key | default('') }}"
-    logosdeimos:
-      base-url: https://logos.aet.cit.tum.de/v1
-      api-key: "{{ lookup('hashi_vault', 'artemis/data/test/artemistestcommon').get('deimos_llm_key') }}"
+      api-key: "{{ llm_api_key | default(lookup('hashi_vault', 'artemis/data/test/artemistestcommon').get('deimos_llm_key')) }}"
   presets:
-    large: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
-    atlas: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
-    atlaschat: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
+    cloud: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
+    cloudsmall: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
+    cloudfast: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
     embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
-    quizpool: { endpoint: logos, model: Qwen/Qwen3.8-27B, api: responses }
-    deimos: { endpoint: logosdeimos, model: openai/gpt-oss-120b, api: responses, temperature: 0.3, timeout: 90s }
+    selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
 
 artemis_llm_assignments:
-  hyperion.llm-presets.default: large
-  hyperion.quiz-pool.generator-llm-preset: quizpool
-  hyperion.quiz-pool.judge-llm-preset: quizpool
-  atlas.atlasllm.llm-presets.default: atlas
-  atlas.atlasllm.llm-presets.chat: atlaschat
+  hyperion.llm-presets.default: cloud
+  hyperion.quiz-pool.generator-llm-preset: selfhosted
+  hyperion.quiz-pool.judge-llm-preset: selfhosted
+  atlas.atlasllm.llm-presets.default: cloudsmall
+  atlas.atlasllm.llm-presets.chat: cloudfast
   weaviate.embedding-llm-preset: embed
-  deimos.llm-preset: deimos
+  deimos.llm-preset: selfhosted
 
-# Enables Deimos; its model is the deimos preset above.
+# Enables Deimos; its model is the selfhosted preset above.
 deimos: {}
 
 mail:
