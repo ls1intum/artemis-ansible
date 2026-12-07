@@ -101,19 +101,19 @@ artemis_llm:
       base-url: https://logos.aet.cit.tum.de/v1
       api-key: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('logos_apikey') }}"
   presets:
-    large: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
-    atlas: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
-    atlaschat: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
+    cloud: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
+    cloudsmall: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
+    cloudfast: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
     embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
     selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
 
 # Assignments of modules that are off on a server are not read there.
 artemis_llm_assignments:
-  hyperion.llm-presets.default: large
+  hyperion.llm-presets.default: cloud
   hyperion.quiz-pool.generator-llm-preset: selfhosted
   hyperion.quiz-pool.judge-llm-preset: selfhosted
-  atlas.atlasllm.llm-presets.default: atlas
-  atlas.atlasllm.llm-presets.chat: atlaschat
+  atlas.atlasllm.llm-presets.default: cloudsmall
+  atlas.atlasllm.llm-presets.chat: cloudfast
   weaviate.embedding-llm-preset: embed
 
 weaviate:
