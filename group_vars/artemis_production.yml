@@ -64,6 +64,11 @@ redirects:
     default_server: false
     to: "{{ artemis_server_url }}"
 
+# Keeps the TLS version, cipher and key exchange group at the end of each access log line. The format was switched on
+# by hand on 2026-12-06 to measure how many clients still use TLS 1.2. Without this variable the proxy role restores the
+# stock log format at the next rollout.
+proxy_log_tls_details: true
+
 ##############################################################################
 # Database Configuration
 ##############################################################################
