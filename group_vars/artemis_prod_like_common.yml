@@ -1,6 +1,10 @@
 ---
 is_testserver: false
 
+# Core nodes run Artemis-core.war and build agents Artemis-buildagent.war, chosen from continuous_integration.localci.
+# Deploy a release without these WARs with -e artemis_war_variant=universal.
+artemis_war_variant: auto
+
 artemis_database_dbname: "Artemis"
 artemis_database_username: "Artemis"
 

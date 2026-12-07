@@ -107,27 +107,11 @@ ansible-playbook playbooks/<server>/nodes-version-update.yml -e artemis_version=
 ansible-playbook playbooks/artemis-production/production-nodes-version-update.yml -e artemis_version=<version> # For production
 ```
 
-For a release with dedicated core and build-agent WARs, run the inventory's wrapper from the checkout root.
-Choose the cluster and matching version-update playbook for staging1, staging2 or production.
-Preflight checks that the configured path identifies that cluster’s version-update playbook.
+The `<version>` variable can be set to a specific [GitHub release tag](https://github.com/ls1intum/Artemis/releases) — either 3-segment (`9.1.2`) or 2-segment (`9.2`) — or to an absolute path to a local Artemis executable (e.g., `/home/user/Artemis.war`) or to a local directory of executables (e.g., a CI artifact).
 
-```bash
-wrapper=playbooks/role-wars
-update="$PWD/playbooks/artemis-staging1/nodes-version-update.yml"
-args=(-e "@$wrapper/role-wars.yml" -e artemis_cluster=artemis_staging1 -e "artemis_update_playbook=$update")
-ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_release=$RELEASE" --tags preflight
-ansible-playbook "$wrapper/deploy-role-wars.yml" "${args[@]}" -e "artemis_release=$RELEASE"
-```
-
-Include `localhost` and at least one node from the selected cluster in any `--limit`, for example
-`--limit localhost,artemis_staging1_agents`. Quote release tags such as `"10.10"` in YAML and JSON to preserve the minor version.
-For CI artifacts, use `-e "artemis_war_directory=$ABSOLUTE_ARTIFACT_DIRECTORY"` in place of the release argument.
-The directory must contain the named executables and their `SHA256SUMS`. To roll back all nodes to a universal WAR, add
-`-e artemis_universal_rollback=true`. A release without a manifest must have a GitHub SHA-256 asset digest for this option.
-For an older release without either, supply an independently verified local universal WAR and its checksum manifest.
-
-
-The `<version>` variable can be set to a specific [GitHub release tag](https://github.com/ls1intum/Artemis/releases) — either 3-segment (`9.1.2`) or 2-segment (`9.2`) — or to an absolute path to a local Artemis executable (e.g., `/home/user/Artemis.war`).
+Staging1, staging2 and production set `artemis_war_variant: auto` in `group_vars/artemis_prod_like_common.yml`, so core nodes run `Artemis-core.war` and build agents run `Artemis-buildagent.war`.
+The collection takes each file from the release or the local directory and verifies it against the `SHA256SUMS` manifest there before any service stops.
+To deploy a release without role-specific WARs, for example for a rollback, add `-e artemis_war_variant=universal` so every node runs `Artemis.war`.
 
 > **YAML quoting (important for 2-segment tags):** when recording a 2-segment version inside a `group_vars` or `host_vars` file, always quote it: `artemis_version: "9.2"`. Without quotes YAML parses `9.2` as a float and `9.10` silently becomes `9.1`. Passing `-e artemis_version=9.2` on the command line (`key=value` form) is string-safe, but inline JSON/YAML-form extra-vars (`-e '{"artemis_version": 9.2}'`) still need explicit quoting.
 
