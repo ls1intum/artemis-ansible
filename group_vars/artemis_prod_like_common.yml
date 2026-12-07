@@ -105,13 +105,13 @@ artemis_llm:
     atlas: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
     atlaschat: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
     embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
-    qwen4: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
+    selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
 
 # Assignments of modules that are off on a server are not read there.
 artemis_llm_assignments:
   hyperion.llm-presets.default: large
-  hyperion.quiz-pool.generator-llm-preset: qwen4
-  hyperion.quiz-pool.judge-llm-preset: qwen4
+  hyperion.quiz-pool.generator-llm-preset: selfhosted
+  hyperion.quiz-pool.judge-llm-preset: selfhosted
   atlas.atlasllm.llm-presets.default: atlas
   atlas.atlasllm.llm-presets.chat: atlaschat
   weaviate.embedding-llm-preset: embed
