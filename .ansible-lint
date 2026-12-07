@@ -7,8 +7,3 @@ skip_list:
   - "name[play]" # import_playbook for complete setups have no name
   - "package-latest" # playbooks/apt-upgrade.yml intentionally uses latest
   - "yaml[line-length]" # Deployment SSH keys are longer than the character limit
-
-# Static imports are resolved during syntax checking, before inventory selection.
-extra_vars:
-  artemis_node_group: artemis_staging1_nodes
-  artemis_cluster_update_playbook: ../artemis-staging1/nodes-version-update.yml

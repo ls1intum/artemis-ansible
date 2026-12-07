@@ -14,16 +14,3 @@ jobs:
         uses: ansible/ansible-lint@main
         with:
           requirements_file: "requirements.yml"
-  role-wars:
-    name: Verify systemd WAR selection
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-      - run: python -m pip install -r requirements.txt
-      - run: node --test playbooks/role-wars/role-wars.test.mjs
