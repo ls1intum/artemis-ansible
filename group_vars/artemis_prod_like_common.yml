@@ -105,7 +105,7 @@ artemis_llm:
     atlas: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
     atlaschat: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
     embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
-    quizpool: { endpoint: logos, model: Qwen/Qwen3.8-27B, api: responses }
+    quizpool: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
 
 # Assignments of modules that are off on a server are not read there.
 artemis_llm_assignments:
