@@ -1,0 +1,100 @@
+---
+# Deploys the Docker image of one Artemis commit to a Docker-based test server. Helios Runner calls it as
+#
+#   ansible-playbook playbooks/helios-runner/artemis-tests-deploy.yml -i hosts --limit artemistest1 \
+#     -e artifact_ref=<40-hex commit SHA> -e environment=<Helios environment name>
+#
+# The playbook first checks on the controller that ghcr.io/ls1intum/artemis:sha-<commit> exists, so a commit without an
+# image fails before any test server is contacted. It then runs, as the deployment user, the one command the sudoers rule
+# of that user permits:
+#
+#   sudo /usr/bin/bash <artemis_working_directory>/artemis-docker.sh restart sha-<commit> <commit>
+#
+# Requires an artemis-docker.sh that accepts a commit SHA in place of a branch (ls1intum/artemis-ansible-collection,
+# "Let the Docker test server script check out a commit SHA"), rolled out with playbooks/artemis-tests/artemis-tests.yml.
+# An older script tries to fetch a branch named like the SHA and fails before it stops anything.
+#
+# Useful extra vars:
+#   -e ansible_user=<TUMID>   (run as an admin instead of the deployment user, e.g. for a manual test)
+#   -e '{"helios_test_server_images": ["artemis-core", "artemis-buildagent"]}'
+#                             (images that must exist for the commit; default: the universal artemis image)
+#
+# Helios also passes -e environment=<name>. environment is a reserved name in Ansible, so this playbook ignores it.
+
+- name: Deploy an Artemis commit to the test servers
+  hosts: artemistests
+  gather_facts: false
+  strategy: linear
+  remote_user: "{{ artemis_deployment_user_name | default('deployment') }}"
+  vars:
+    # The collection's default, which the test servers keep. The sudoers rule names the script under this directory.
+    helios_artemis_working_directory: "{{ artemis_working_directory | default('/opt/artemis') }}"
+    helios_test_server_images:
+      - artemis
+    helios_ghcr_manifest_types:
+      - application/vnd.oci.image.index.v1+json
+      - application/vnd.oci.image.manifest.v1+json
+      - application/vnd.docker.distribution.manifest.list.v2+json
+      - application/vnd.docker.distribution.manifest.v2+json
+
+  tasks:
+    # The checks run once on the controller. A failure fails every host, so no test server is contacted for a commit without
+    # an image. run_once relies on the linear strategy that the play pins.
+    - name: Check the commit and its images on the controller # noqa: run-once[task]
+      run_once: true
+      delegate_to: localhost
+      block:
+        - name: Check that artifact_ref is a full commit SHA
+          ansible.builtin.assert:
+            that:
+              - artifact_ref is defined
+              - artifact_ref is string
+              - "artifact_ref is match('^[0-9a-f]{40}\\Z')"
+            fail_msg: "artifact_ref must be a full 40-character lowercase commit SHA. Set it with -e artifact_ref=<sha>."
+            quiet: true
+
+        - name: Request an anonymous pull token for the Artemis images
+          ansible.builtin.uri:
+            url: "https://ghcr.io/token?scope=repository:ls1intum/{{ item }}:pull"
+            return_content: true
+          loop: "{{ helios_test_server_images }}"
+          register: helios_ghcr_tokens
+          no_log: true # The anonymous token only grants pull access to public images, but it is a credential
+
+        - name: Look up the image manifests of the commit
+          ansible.builtin.uri:
+            url: "https://ghcr.io/v2/ls1intum/{{ item }}/manifests/sha-{{ artifact_ref }}"
+            method: HEAD
+            headers:
+              Authorization: "Bearer {{ helios_ghcr_tokens.results[helios_image_index].json.token }}"
+              Accept: "{{ helios_ghcr_manifest_types | join(', ') }}"
+            status_code: [200, 404]
+          loop: "{{ helios_test_server_images }}"
+          loop_control:
+            index_var: helios_image_index
+          register: helios_ghcr_manifests
+          no_log: true # The request carries the pull token
+
+        - name: Require the images of the commit
+          ansible.builtin.assert:
+            that: helios_missing_images | length == 0
+            fail_msg: >-
+              {% for image in helios_missing_images %}ghcr.io/ls1intum/{{ image }}:sha-{{ artifact_ref }} {% endfor %}does not
+              exist. The Artemis CI publishes the sha-<commit> images for pull requests; build them before deploying this commit.
+            success_msg: "{% for image in helios_test_server_images %}ghcr.io/ls1intum/{{ image }}:sha-{{ artifact_ref }} {% endfor %}exists"
+          vars:
+            helios_missing_images: "{{ helios_ghcr_manifests.results | rejectattr('status', 'equalto', 200) | map(attribute='item') | list }}"
+
+    # The sudoers rule of the deployment user permits exactly this command line, so it runs with sudo -n instead of become.
+    - name: Restart Artemis with the image and the compose files of the commit
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -n
+          - /usr/bin/bash
+          - "{{ helios_artemis_working_directory }}/artemis-docker.sh"
+          - restart
+          - "sha-{{ artifact_ref }}"
+          - "{{ artifact_ref }}"
+        chdir: "{{ helios_artemis_working_directory }}"
+      changed_when: true

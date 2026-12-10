@@ -1,0 +1,290 @@
+---
+# Deploys the CI build of one Artemis commit to the Staging 1 nodes. Helios Runner calls it as
+#
+#   ansible-playbook playbooks/helios-runner/artemis-staging1-deploy.yml -i hosts --limit artemis_staging1_nodes \
+#     -e artifact_ref=<40-hex commit SHA> -e environment=<Helios environment name>
+#
+# On the controller, the playbook finds the run of the Artemis workflow .github/workflows/ci.yml for the commit that
+# carries a non-expired WAR artifact, downloads it into a temporary directory and checks its contents. Only then does it
+# run the same role as playbooks/artemis-staging1/nodes-version-update.yml, with artemis_version set to that directory.
+# The collection picks the WAR of each node (artemis_war_variant: auto in group_vars/artemis_prod_like_common.yml) and
+# verifies it against the SHA256SUMS of the artifact before any service stops. The temporary directory is removed at the
+# end, also when the deployment fails.
+#
+# Artifacts, in order of preference:
+#   Artemis-role-wars   Artemis-core.war, Artemis-buildagent.war and SHA256SUMS of the commit
+#   Artemis.war         the universal WAR of a commit from before the role-specific WARs; it is deployed to every node
+#                       with artemis_war_variant: universal, like a rollback to a release without role-specific WARs
+#
+# The GitHub token (read-only, actions:read on ls1intum/Artemis) is read from Vault with VAULT_ADDR and VAULT_TOKEN of
+# the environment, by default from the key actions_read_token at artemis/data/test/github.
+#
+# Useful extra vars:
+#   -e helios_github_token_vault_path=<path>   (default: artemis/data/test/github)
+#   -e helios_github_token_vault_key=<key>     (default: actions_read_token)
+#
+# Helios also passes -e environment=<name>. environment is a reserved name in Ansible, so this playbook ignores it.
+
+- name: Deploy an Artemis commit to the Staging 1 nodes
+  hosts: artemis_staging1_nodes
+  gather_facts: false
+  strategy: linear
+  vars:
+    helios_github_repository: ls1intum/Artemis
+    helios_github_workflow_path: .github/workflows/ci.yml
+    helios_github_token_vault_path: artemis/data/test/github
+    helios_github_token_vault_key: actions_read_token
+    helios_war_artifact_names:
+      - Artemis-role-wars
+      - Artemis.war
+    helios_role_war_files:
+      - Artemis-core.war
+      - Artemis-buildagent.war
+      - SHA256SUMS
+    helios_github_api_headers:
+      Accept: application/vnd.github+json
+      X-GitHub-Api-Version: "2022-11-28"
+
+  tasks:
+    - name: Deploy the CI build of the commit
+      block:
+        # The controller-side steps run once. A failure fails every host, so no node is touched unless the WARs of the commit
+        # are ready. run_once relies on the linear strategy that the play pins.
+        - name: Fetch the WARs of the commit on the controller # noqa: run-once[task]
+          run_once: true
+          delegate_to: localhost
+          become: false
+          block:
+            - name: Check that artifact_ref is a full commit SHA
+              ansible.builtin.assert:
+                that:
+                  - artifact_ref is defined
+                  - artifact_ref is string
+                  - "artifact_ref is match('^[0-9a-f]{40}\\Z')"
+                fail_msg: "artifact_ref must be a full 40-character lowercase commit SHA. Set it with -e artifact_ref=<sha>."
+                quiet: true
+
+            - name: Create a temporary directory for the artifact
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: helios-artemis-war-
+              register: helios_temp_dir
+
+            - name: Read the GitHub token from Vault
+              ansible.builtin.set_fact:
+                helios_github_token: "{{ lookup('hashi_vault', helios_github_token_vault_path).get(helios_github_token_vault_key) }}"
+              no_log: true
+
+            - name: Require a GitHub token
+              ansible.builtin.assert:
+                that: helios_github_token is string and helios_github_token | length > 0
+                fail_msg: "{{ helios_github_token_vault_path }} has no value for {{ helios_github_token_vault_key }}"
+                quiet: true
+
+            - name: List the workflow runs of the commit
+              ansible.builtin.uri:
+                url: "https://api.github.com/repos/{{ helios_github_repository }}/actions/runs?head_sha={{ artifact_ref }}&per_page=100"
+                headers: "{{ helios_github_api_headers | combine({'Authorization': 'Bearer ' ~ helios_github_token}) }}"
+              register: helios_workflow_runs
+              failed_when: false
+              no_log: true
+
+            - name: Check the workflow run lookup
+              ansible.builtin.assert:
+                that: helios_workflow_runs.status == 200
+                fail_msg: >-
+                  Listing the workflow runs of {{ artifact_ref }} failed with HTTP {{ helios_workflow_runs.status }}:
+                  {{ helios_workflow_runs.json.message | default(helios_workflow_runs.msg | default('')) }}
+                quiet: true
+
+            # A commit can have several runs (a re-run, a run per pull request event). Every run is considered, newest first.
+            - name: Select the CI runs of the commit
+              ansible.builtin.set_fact:
+                helios_ci_run_ids: >-
+                  {{ helios_workflow_runs.json.workflow_runs
+                     | selectattr('path', 'match', (helios_github_workflow_path | regex_escape) ~ '(@.*)?\Z')
+                     | sort(attribute='created_at', reverse=true)
+                     | map(attribute='id') | list }}
+
+            - name: Require a CI run of the commit
+              ansible.builtin.assert:
+                that: helios_ci_run_ids | length > 0
+                fail_msg: "{{ helios_github_repository }} has no run of {{ helios_github_workflow_path }} for commit {{ artifact_ref }}"
+                quiet: true
+
+            - name: List the WAR artifacts of the CI runs
+              ansible.builtin.uri:
+                url: "https://api.github.com/repos/{{ helios_github_repository }}/actions/runs/{{ item.1 }}/artifacts?name={{ item.0 | urlencode }}&per_page=100"
+                headers: "{{ helios_github_api_headers | combine({'Authorization': 'Bearer ' ~ helios_github_token}) }}"
+              loop: "{{ helios_war_artifact_names | product(helios_ci_run_ids) | list }}"
+              register: helios_run_artifacts
+              failed_when: false
+              no_log: true
+
+            - name: Check the artifact lookups
+              ansible.builtin.assert:
+                that: helios_run_artifacts.results | rejectattr('status', 'equalto', 200) | list | length == 0
+                fail_msg: >-
+                  Listing the artifacts of the CI runs failed:
+                  {% for result in helios_run_artifacts.results | rejectattr('status', 'equalto', 200) %}
+                  run {{ result.item.1 }} ({{ result.item.0 }}): HTTP {{ result.status }}
+                  {{ result.json.message | default(result.msg | default('')) }};
+                  {% endfor %}
+                quiet: true
+
+            # The results are ordered by artifact name preference, then by run, newest first.
+            - name: Select the preferred non-expired WAR artifact
+              ansible.builtin.set_fact:
+                helios_war_artifact: >-
+                  {{ helios_run_artifacts.results | map(attribute='json') | map(attribute='artifacts') | flatten
+                     | selectattr('name', 'in', helios_war_artifact_names) | rejectattr('expired') | first | default(none) }}
+
+            - name: Require a WAR artifact
+              ansible.builtin.assert:
+                that: helios_war_artifact is mapping
+                fail_msg: >-
+                  No run of {{ helios_github_workflow_path }} for commit {{ artifact_ref }} (runs {{ helios_ci_run_ids | join(', ') }})
+                  carries a non-expired artifact named {{ helios_war_artifact_names | join(' or ') }}. The build did not
+                  publish it, or the artifact has expired.
+                success_msg: "Deploying artifact {{ helios_war_artifact.name | default('') }} of run {{ helios_war_artifact.workflow_run.id | default('') }}"
+
+            # The API answers with a redirect to a short-lived signed URL. The token is not sent to that host.
+            - name: Request the download URL of the artifact
+              ansible.builtin.uri:
+                url: "{{ helios_war_artifact.archive_download_url }}"
+                headers: "{{ helios_github_api_headers | combine({'Authorization': 'Bearer ' ~ helios_github_token}) }}"
+                follow_redirects: none
+                status_code: [302]
+              register: helios_artifact_redirect
+              failed_when: false
+              no_log: true
+
+            - name: Forget the GitHub token
+              ansible.builtin.set_fact:
+                helios_github_token: ""
+              no_log: true
+
+            - name: Check the download URL request
+              ansible.builtin.assert:
+                that:
+                  - helios_artifact_redirect.status == 302
+                  - helios_artifact_redirect.location is defined
+                fail_msg: >-
+                  Requesting the download of artifact {{ helios_war_artifact.id }} failed with HTTP {{ helios_artifact_redirect.status }}:
+                  {{ helios_artifact_redirect.json.message | default(helios_artifact_redirect.msg | default('')) }}
+                quiet: true
+
+            - name: Download the artifact
+              ansible.builtin.get_url:
+                url: "{{ helios_artifact_redirect.location }}"
+                dest: "{{ helios_temp_dir.path }}/artifact.zip"
+                mode: "0600"
+                timeout: 60
+                # GitHub publishes the SHA-256 digest of the archive for artifacts uploaded with upload-artifact v4 or later
+                checksum: "{{ helios_war_artifact.digest | default(omit, true) }}"
+              register: helios_artifact_download
+              ignore_errors: true
+              no_log: true # The signed URL grants access to the artifact
+
+            - name: Check the download
+              ansible.builtin.assert:
+                that: helios_artifact_download is succeeded
+                fail_msg: >-
+                  Downloading artifact {{ helios_war_artifact.name }} ({{ helios_war_artifact.id }}) failed:
+                  {{ helios_artifact_download.msg | default('') | regex_replace('https://\S+', '<download URL>') }}
+                quiet: true
+
+            # Python's zipfile module ships with every controller, unlike unzip. It drops absolute paths and .. components.
+            - name: Unpack the artifact
+              ansible.builtin.command:
+                argv:
+                  - "{{ ansible_playbook_python }}"
+                  - -I
+                  - -m
+                  - zipfile
+                  - -e
+                  - "{{ helios_temp_dir.path }}/artifact.zip"
+                  - "{{ helios_temp_dir.path }}/wars"
+              changed_when: true
+
+            - name: Remove the archive
+              ansible.builtin.file:
+                path: "{{ helios_temp_dir.path }}/artifact.zip"
+                state: absent
+
+            - name: List the files of the artifact
+              ansible.builtin.find:
+                paths: "{{ helios_temp_dir.path }}/wars"
+                patterns:
+                  - "*.war"
+                  - SHA256SUMS
+              register: helios_artifact_files
+
+            - name: Require the role-specific WARs and their checksums
+              ansible.builtin.assert:
+                that: helios_role_war_files | difference(helios_artifact_files.files | map(attribute='path') | map('basename')) | length == 0
+                fail_msg: >-
+                  Artifact Artemis-role-wars lacks {{ helios_role_war_files | difference(helios_artifact_files.files
+                  | map(attribute='path') | map('basename')) | join(', ') }}
+                quiet: true
+              when: helios_war_artifact.name == 'Artemis-role-wars'
+
+            # A pre-split build uploads Artemis-<version>.war. The collection reads the universal WAR as Artemis.war.
+            - name: Stage the universal WAR of a pre-split build
+              when: helios_war_artifact.name == 'Artemis.war'
+              vars:
+                helios_universal_wars: "{{ helios_artifact_files.files | map(attribute='path') | select('search', '/Artemis-[^/]*\\.war\\Z') | list }}"
+              block:
+                - name: Require exactly one universal WAR
+                  ansible.builtin.assert:
+                    that: helios_universal_wars | length == 1
+                    fail_msg: "Artifact Artemis.war must contain one Artemis-<version>.war, found: {{ helios_universal_wars | map('basename') | join(', ') }}"
+                    quiet: true
+
+                - name: Rename the universal WAR to Artemis.war
+                  ansible.builtin.copy:
+                    src: "{{ helios_universal_wars[0] }}"
+                    dest: "{{ helios_temp_dir.path }}/wars/Artemis.war"
+                    remote_src: true
+                    mode: "0644"
+
+                - name: Hash the universal WAR
+                  ansible.builtin.stat:
+                    path: "{{ helios_temp_dir.path }}/wars/Artemis.war"
+                    checksum_algorithm: sha256
+                  register: helios_universal_war
+
+                - name: Write the checksum of the universal WAR
+                  ansible.builtin.copy:
+                    content: "{{ helios_universal_war.stat.checksum }}  Artemis.war\n"
+                    dest: "{{ helios_temp_dir.path }}/wars/SHA256SUMS"
+                    mode: "0644"
+
+            - name: Remember the directory of the WARs
+              ansible.builtin.set_fact:
+                helios_war_directory: "{{ helios_temp_dir.path }}/wars"
+
+        - name: Deploy the universal WAR to every node for a pre-split build
+          ansible.builtin.set_fact:
+            artemis_war_variant: universal
+          when: helios_war_artifact.name == 'Artemis.war'
+
+        # Same role and settings as playbooks/artemis-staging1/nodes-version-update.yml. artemis_version is passed as a
+        # role parameter, which takes precedence over the version in group_vars.
+        - name: Deploy the WARs with the Artemis role
+          ansible.builtin.include_role:
+            name: ls1intum.artemis.artemis
+          vars:
+            artemis_version: "{{ helios_war_directory }}"
+            download_artemis_application: true
+            restart_artemis: true
+
+      always:
+        - name: Remove the temporary directory # noqa: run-once[task]
+          ansible.builtin.file:
+            path: "{{ helios_temp_dir.path }}"
+            state: absent
+          run_once: true
+          delegate_to: localhost
+          become: false
+          when: helios_temp_dir.path is defined
