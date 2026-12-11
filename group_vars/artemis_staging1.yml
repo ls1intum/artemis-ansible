@@ -47,6 +47,21 @@ theia:
 # Proxy Configuration
 ##############################################################################
 
+# TLS profile of the proxy: only algorithms that BSI TR-02102-2 (version 2026-01) or the NSA CNSA suite recommend.
+# The proxy runs Ubuntu 26.04 with OpenSSL 3.5; the hybrid and ML-KEM group names do not exist in OpenSSL 3.0, and
+# nginx does not start with a group name it does not know.
+#
+# Key exchange: the secp hybrids and ML-KEM-1024 first, then the NIST and Brainpool curves and ffdhe. x25519 and
+# X25519MLKEM768 are on neither list, so browsers that lead with them take one extra round trip.
+proxy_tls_groups: "SecP384r1MLKEM1024:SecP256r1MLKEM768:MLKEM1024:secp384r1:secp256r1:secp521r1:brainpoolP384r1tls13:brainpoolP256r1tls13:brainpoolP512r1tls13:brainpoolP384r1:brainpoolP256r1:brainpoolP512r1:ffdhe3072:ffdhe4096"
+# AES-256-GCM only, for TLS 1.2 and for TLS 1.3. The 128 bit suites are recommended by BSI as well, but with them SSL
+# Labs rates the cipher strength 90 instead of 100.
+proxy_tls_ciphers: "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384"
+proxy_tls13_ciphersuites: "TLS_AES_256_GCM_SHA384"
+# RSA-PSS and ECDSA. rsa_pkcs1_sha384 is the one PKCS #1 v1.5 entry: RFC 9151 requires it for TLS 1.2, and without it
+# the SSL Labs scanner cannot negotiate TLS 1.2 and grades the server F.
+proxy_tls_signature_algorithms: "rsa_pss_rsae_sha384:rsa_pss_rsae_sha256:rsa_pss_rsae_sha512:rsa_pss_pss_sha384:rsa_pss_pss_sha256:rsa_pss_pss_sha512:ecdsa_secp384r1_sha384:ecdsa_secp256r1_sha256:ecdsa_secp521r1_sha512:ecdsa_brainpoolP384r1tls13_sha384:ecdsa_brainpoolP256r1tls13_sha256:ecdsa_brainpoolP512r1tls13_sha512:rsa_pkcs1_sha384"
+
 servers:
   - name: "staging1.artemis.cit.tum.de"
     ssl_certificate_path: /etc/pira-client/live/host:f:aetvm165.cit.tum.de.fullchain.pem
