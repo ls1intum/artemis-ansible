@@ -131,10 +131,10 @@ hermes-prod.artemis.cit.tum.de var_hermes_environment=production hermes_apns_pro
 hermes-staging.artemis.cit.tum.de var_hermes_environment=test hermes_apns_prod_environment=false hermes_apns_fallback_environment_enabled=true
 
 # var_weaviate_version: upgrade one minor version at a time, each to its latest patch release
-# (https://docs.weaviate.io/deploy/migration). weaviate-test still runs 1.37.2 and needs the steps 1.38.25, 1.39.18 and 1.40.12.
+# (https://docs.weaviate.io/deploy/migration).
 [weaviate]
 weaviate-prod.artemis.cit.tum.de var_instance_name=weaviate var_weaviate_version=1.41.3 var_weaviate_memory_limit=20G var_weaviate_gomemlimit=16GiB
-weaviate-test.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.37.2
+weaviate-test.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3
 weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3
 
 ###############################
