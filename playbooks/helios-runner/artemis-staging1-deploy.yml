@@ -16,12 +16,12 @@
 #   Artemis.war         the universal WAR of a commit from before the role-specific WARs; it is deployed to every node
 #                       with artemis_war_variant: universal, like a rollback to a release without role-specific WARs
 #
-# The GitHub token (read-only, actions:read on ls1intum/Artemis) is read from Vault with VAULT_ADDR and VAULT_TOKEN of
-# the environment, by default from the key actions_read_token at artemis/data/test/github.
+# The GitHub token (read-only, actions:read on ls1intum/Artemis) is read on the controller from a file, by default
+# /etc/helios-agent/github-token (owned by the user that runs the playbook, mode 0600). The playbook fails before it
+# touches a node if the file is missing or empty. It needs no Vault.
 #
 # Useful extra vars:
-#   -e helios_github_token_vault_path=<path>   (default: artemis/data/test/github)
-#   -e helios_github_token_vault_key=<key>     (default: actions_read_token)
+#   -e helios_github_token_file=<path>   (default: /etc/helios-agent/github-token)
 #
 # Helios also passes -e environment=<name>. environment is a reserved name in Ansible, so this playbook ignores it.
 
@@ -32,8 +32,7 @@
   vars:
     helios_github_repository: ls1intum/Artemis
     helios_github_workflow_path: .github/workflows/ci.yml
-    helios_github_token_vault_path: artemis/data/test/github
-    helios_github_token_vault_key: actions_read_token
+    helios_github_token_file: /etc/helios-agent/github-token
     helios_war_artifact_names:
       - Artemis-role-wars
       - Artemis.war
@@ -64,22 +63,38 @@
                 fail_msg: "artifact_ref must be a full 40-character lowercase commit SHA. Set it with -e artifact_ref=<sha>."
                 quiet: true
 
+            - name: Check that the GitHub token file exists
+              ansible.builtin.stat:
+                path: "{{ helios_github_token_file }}"
+              register: helios_github_token_stat
+
+            - name: Require the GitHub token file
+              ansible.builtin.assert:
+                that:
+                  - helios_github_token_stat.stat.exists
+                  - helios_github_token_stat.stat.isreg
+                fail_msg: >-
+                  The GitHub token file {{ helios_github_token_file }} does not exist on the controller. Put a read-only
+                  token (actions:read on {{ helios_github_repository }}) there, or set -e helios_github_token_file=<path>.
+                quiet: true
+
+            - name: Read the GitHub token from its file
+              ansible.builtin.set_fact:
+                helios_github_token: "{{ lookup('ansible.builtin.file', helios_github_token_file) | trim }}"
+                helios_github_token_present: "{{ (lookup('ansible.builtin.file', helios_github_token_file) | trim | length) > 0 }}"
+              no_log: true
+
+            - name: Require a GitHub token
+              ansible.builtin.assert:
+                that: helios_github_token_present | bool
+                fail_msg: "The GitHub token file {{ helios_github_token_file }} is empty"
+                quiet: true
+
             - name: Create a temporary directory for the artifact
               ansible.builtin.tempfile:
                 state: directory
                 prefix: helios-artemis-war-
               register: helios_temp_dir
-
-            - name: Read the GitHub token from Vault
-              ansible.builtin.set_fact:
-                helios_github_token: "{{ lookup('hashi_vault', helios_github_token_vault_path).get(helios_github_token_vault_key) }}"
-              no_log: true
-
-            - name: Require a GitHub token
-              ansible.builtin.assert:
-                that: helios_github_token is string and helios_github_token | length > 0
-                fail_msg: "{{ helios_github_token_vault_path }} has no value for {{ helios_github_token_vault_key }}"
-                quiet: true
 
             - name: List the workflow runs of the commit
               ansible.builtin.uri:
@@ -162,6 +177,7 @@
             - name: Forget the GitHub token
               ansible.builtin.set_fact:
                 helios_github_token: ""
+                helios_github_token_present: false
               no_log: true
 
             - name: Check the download URL request

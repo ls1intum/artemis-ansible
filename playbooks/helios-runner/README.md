@@ -17,7 +17,7 @@ ansible-playbook playbooks/helios-runner/<playbook> -i hosts --limit <inventory_
   -e artifact_ref=<40-hex commit SHA> -e environment=<Helios environment name>
 ```
 
-`VAULT_ADDR` and `VAULT_TOKEN` come from the environment of the agent: a short-lived token of an AppRole with read access to `artemis/data/test/*`.
+The deployment playbooks need no Vault: the only secret, the GitHub token of Staging 1, is read from a file on the agent VM (see below).
 
 - `artifact_ref` is the full 40-character lowercase commit SHA. Anything else fails before a host is contacted.
 - `environment` is a reserved name in Ansible. The playbooks ignore it, and Ansible prints a warning about it.
@@ -43,7 +43,7 @@ Roll it out with `ansible-playbook playbooks/artemis-tests/artemis-tests.yml --l
 
 ## Staging 1: `artemis-staging1-deploy.yml`
 
-1. Reads a GitHub token from Vault.
+1. Reads the GitHub token from a file on the controller and fails before it touches a node if the file is missing or empty.
 2. Lists the runs of `.github/workflows/ci.yml` in `ls1intum/Artemis` for the commit, newest first, and selects the first non-expired artifact named `Artemis-role-wars`, or else `Artemis.war`.
 3. Downloads the artifact into a temporary directory on the controller, checks its digest and unpacks it.
 4. Runs `ls1intum.artemis.artemis` like `playbooks/artemis-staging1/nodes-version-update.yml`, with `artemis_version` set to that directory.
@@ -55,19 +55,39 @@ Commits from before the role-specific WARs only have `Artemis.war`. The playbook
 
 | Variable                         | Default                     | Meaning                                         |
 |----------------------------------|-----------------------------|-------------------------------------------------|
-| `helios_github_token_vault_path` | `artemis/data/test/github`  | Vault path of the GitHub token                  |
-| `helios_github_token_vault_key`  | `actions_read_token`        | Key of the token at that path                   |
+| `helios_github_token_file`       | `/etc/helios-agent/github-token` | File on the controller that holds the GitHub token |
 | `helios_war_artifact_names`      | `["Artemis-role-wars", "Artemis.war"]` | Artifact names, in order of preference |
 
 The token needs read-only access to Actions of `ls1intum/Artemis` (`actions:read`).
+The file `/etc/helios-agent/github-token` holds only the token (surrounding whitespace is stripped).
+Own it by the system user of the agent and set mode `0600`, for example:
+
+```sh
+sudo install -d -m 0755 /etc/helios-agent
+sudo install -o helios-agent -g helios-agent -m 0600 /dev/stdin /etc/helios-agent/github-token
+```
 The playbook never logs it and sends it only to `api.github.com`, not to the storage host that serves the download.
 
-The controller needs `rsync` (the collection copies the WAR with `ansible.posix.synchronize`), the `community.hashi_vault` collection and the `hvac` Python package.
+The controller needs `rsync` (the collection copies the WAR with `ansible.posix.synchronize`).
+It does not need `hvac` or the `community.hashi_vault` collection.
 The SSH user for the staging nodes needs passwordless sudo, as for `nodes-version-update.yml`.
+
+## Controller setup
+
+Install Ansible in a Python virtual environment from this repository, and put the `bin` directory of the environment on the `PATH` of the agent:
+
+```sh
+python3 -m venv /opt/helios-agent/venv
+/opt/helios-agent/venv/bin/pip install -r requirements.txt
+/opt/helios-agent/venv/bin/ansible-galaxy install -r requirements.yml
+```
+
+Run both install commands again after updating the clone of this repository.
+`ansible-galaxy install -r requirements.yml` installs the collections and roles.
 
 ## Running the playbooks manually
 
-Log in to Vault first (see [Secrets Management](../../README.md#secrets-management)).
+Make sure the token file exists (see above) or pass `-e helios_github_token_file=<path>`.
 Use the SHA of a commit whose image or CI artifact exists.
 
 ```sh
