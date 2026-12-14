@@ -16,7 +16,7 @@ artemis_repo_basepath: "/opt/artemis/data"
 artemis_tmp_directory: "/tmp"
 
 push_notification_relay: "https://hermes-staging.artemis.cit.tum.de"
-tum_live_base_url: "https://tum.live/api/v2"
+# No tum_live: the test servers keep the TUM Live integration off (the Artemis default)
 
 artemis_ssh_key_password:
 artemis_ssh_key_path: # "/opt/artemis/sshkeys"
@@ -28,8 +28,9 @@ artemis_system_ram_proportion: 0.6 # Limit Artemis to 60% RAM (also runs DB on s
 
 apollon_url: "https://apollon.aet.cit.tum.de"
 
-artemis_operator_name: "Technical University of Munich"
+artemis_operator_name: "Research group of Applied Education Technologies"
 artemis_operator_admin_name: "Stephan Krusche"
+artemis_university_name: "Technical University of Munich"
 
 artemis_global_search_enabled: true
 
@@ -51,13 +52,33 @@ artemis_rate_limit:
   account_management_rpm: 5
   authentication_rpm: 30
 
-deimos:
-  llm:
-    base_url: https://logos.aet.cit.tum.de/v1
-    api_key: "{{ lookup('hashi_vault', 'artemis/data/test/artemistestcommon').get('deimos_llm_key') }}"
-    model: openai/gpt-oss-120b
-    completions_path: /chat/completions
-    temperature: 0.3
+# LLM catalog and preset assignments (https://docs.artemis.tum.de/admin/llm-configuration), for every test server,
+# kept in one place. Assignments of modules that are off on a server are not read there.
+# The one Logos key of each test server (llm_api_key) serves all of its LLM modules.
+artemis_llm:
+  endpoints:
+    logos:
+      base-url: https://logos.aet.cit.tum.de/v1
+      api-key: "{{ llm_api_key }}"
+  presets:
+    cloud: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
+    cloudsmall: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
+    cloudfast: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
+    embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
+    selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
+
+artemis_llm_assignments:
+  hyperion.llm-presets.default: cloud
+  hyperion.quiz-pool.generator-llm-preset: selfhosted
+  hyperion.quiz-pool.judge-llm-preset: selfhosted
+  atlas.atlasllm.llm-presets.default: cloudsmall
+  atlas.atlasllm.llm-presets.chat: cloudfast
+  weaviate.embedding-llm-preset: embed
+  deimos.llm-preset: selfhosted
+  metis.llm-preset: selfhosted
+
+# Enables Deimos; its model is the selfhosted preset above.
+deimos: {}
 
 mail:
   hostname: "postout.lrz.de"

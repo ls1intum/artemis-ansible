@@ -1,0 +1,11 @@
+---
+##############################################################################
+# Metis Comprehension Checks
+# Its model is the metis.llm-preset assignment in artemistests_common_config.yml (the Deimos preset).
+# The model runs on Logos' own hardware, hence LOCAL.
+##############################################################################
+metis:
+  llm:
+    hosting: LOCAL
+  generation:
+    enable_delay_minutes: 0 # Testers should not have to wait for generated checks
