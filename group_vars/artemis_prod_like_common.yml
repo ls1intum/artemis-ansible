@@ -1,6 +1,10 @@
 ---
 is_testserver: false
 
+# Core nodes run Artemis-core.war and build agents Artemis-buildagent.war, chosen from continuous_integration.localci.
+# Deploy a release without these WARs with -e artemis_war_variant=universal.
+artemis_war_variant: auto
+
 artemis_database_dbname: "Artemis"
 artemis_database_username: "Artemis"
 
@@ -13,8 +17,9 @@ artemis_tmp_directory: "/opt/artemis/tmp"
 
 artemis_ssh_priv_key_value: "none"
 
-artemis_operator_name: "Technical University of Munich"
+artemis_operator_name: "Research group of Applied Education Technologies"
 artemis_operator_admin_name: "Stephan Krusche"
+artemis_university_name: "Technical University of Munich"
 
 artemis_database_password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('db_password') }}"
 artemis_remote_admin_database_password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('db_remoteadmin_password') }}"
@@ -33,6 +38,24 @@ ldap:
   user_dn: "cn=TUINI01-Artemis,ou=bindDNs,ou=iauth,dc=tum,dc=de"
   base: "ou=users,ou=data,ou=prod,ou=iauth,dc=tum,dc=de"
   password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('ldap_password') }}"
+
+artemis_oidc:
+  enabled: true
+  button_label: "TUM Login"
+  client_id: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('oidc_client_id') }}"
+  client_secret: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('oidc_client_secret') }}"
+  issuer_uri: "https://tumidp.lrz.de/idp/shibboleth"
+  authorization_uri: "https://login.tum.de/idp/profile/oidc/authorize"
+  token_uri: "https://login.tum.de/idp/profile/oidc/token"
+  user_info_uri: "https://login.tum.de/idp/profile/oidc/userinfo"
+  jwk_set_uri: "https://login.tum.de/idp/profile/oidc/keyset"
+  scopes: ["openid", "profile", "email", "imMatrikelNr"]
+  mappings:
+    username: "preferred_username"
+    matriculation_number: "imMatrikelNr"
+    first_name: "given_name"
+    last_name: "family_name"
+    email: "email"
 
 mail:
   hostname: "postout.lrz.de"
@@ -53,7 +76,12 @@ version_control:
     # wireguard address, which is the same across all prod-like environments (see host_vars/proxy.*.yml).
     ssh_proxy_protocol_trusted_sources:
       - "fcfe:0:0:0:0:0:f:1"
-
+    # Hide the password option in the clone dialog. Passwords are still accepted by the server, users who
+    # have a saved password keep working.
+    repository_authentication_mechanisms: token,ssh
+    # The day on which password access for Git is planned to end. Only announced in the email and the push
+    # message sent to users who still use a password, passwords are not rejected on that day.
+    password_authentication_end_date: "2026-12-15"
 
 artemis_ssh_key_path: "/tmp"
 
@@ -69,15 +97,37 @@ artemis_local_llm_deployment_enabled: true
 
 artemis_hyperion_enabled: true
 
-tum_live_base_url: "https://tum.live/api/v2"
+# LLM catalog and preset assignments (https://docs.artemis.tum.de/admin/llm-configuration).
+# Logos reports the cost of each call, so no price list is needed.
+artemis_llm:
+  endpoints:
+    logos:
+      base-url: https://logos.aet.cit.tum.de/v1
+      api-key: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('logos_apikey') }}"
+  presets:
+    cloud: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: medium }
+    cloudsmall: { endpoint: logos, model: gpt-6-luna, api: responses, reasoning-effort: high }
+    cloudfast: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
+    embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
+    selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
 
-spring_ai:
-  azure_openai:
-    api_key: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('logos_apikey') }}"
-    endpoint: "https://logos.aet.cit.tum.de/v1"
-    deployment_name: "gpt-5.4-mini"
-    temperature: 1.0
-    microsoft_foundry: false
+# Assignments of modules that are off on a server are not read there.
+artemis_llm_assignments:
+  hyperion.llm-presets.default: cloud
+  hyperion.quiz-pool.generator-llm-preset: selfhosted
+  hyperion.quiz-pool.judge-llm-preset: selfhosted
+  atlas.atlasllm.llm-presets.default: cloudsmall
+  atlas.atlasllm.llm-presets.chat: cloudfast
+  weaviate.embedding-llm-preset: embed
+
+weaviate:
+  # http_host and collection_prefix are configured in the environment-specific group_vars file, because they differ between environments.
+  enabled: true
+  http_port: 443
+  grpc_port: 50051
+  scheme: https
+  vectorizer_module: text2vec-openai
+  api_key: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('weaviate_apikey') }}"
 
 artemis_global_search_enabled: false
 
@@ -86,7 +136,15 @@ artemis_rate_limit:
   authentication_rpm: 30
 
 ##############################################################################
-# Broker and Registry Configuration
+# Proxy Configuration
+##############################################################################
+
+proxy_generate_dh_param: false
+firewall_hostgroup: default
+proxy_forward_ssh: true
+
+##############################################################################
+# Broker and Valkey Configuration
 ##############################################################################
 
 is_multinode_install: true
@@ -96,12 +154,7 @@ broker:
   username: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('broker_username') }}"
   password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('broker_password') }}"
 
-registry:
-  url: "[fcfe:0:0:0:0:0:b:2]" # Registry hostname (Only used in the Artemis role)
-
 artemis_jhipster_jwt: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('jhipster_jwt') }}"
-artemis_jhipster_registry_password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('registry_password') }}"
-artemis_eureka_instance_id: "{{ node_id }}"
 
 valkey:
   host: "fcfe:0:0:0:0:0:b:3"
@@ -112,13 +165,6 @@ valkey:
   admin_password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('valkey_admin_password') }}"
 
 artemis_valkey_client_name: "artemis-{{ node_id }}"
-
-##############################################################################
-# Sentry Common Configuration
-##############################################################################
-sentry:
-  dsn: https://e52d0b9b6b61769f50b088634b4bc781@sentry.aet.cit.tum.de/2
-  send_default_pii: true
 
 ##############################################################################
 # Deployment User

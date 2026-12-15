@@ -1,0 +1,7 @@
+---
+atlas:
+  enabled: true
+  atlasllm:
+    enabled: true
+  agent:
+    enabled_on_startup: true
