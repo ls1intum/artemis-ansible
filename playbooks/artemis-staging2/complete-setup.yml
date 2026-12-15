@@ -20,5 +20,8 @@
 # Cluster Proxy
 - import_playbook: proxy.yml
 
+# Cluster Services Node (PlantUML renderer and JPlag worker)
+- import_playbook: services.yml
+
 # Cluster Artemis Nodes
 - import_playbook: nodes.yml

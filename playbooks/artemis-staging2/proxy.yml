@@ -22,8 +22,6 @@
             weight: 5
           - hostname: "[fcfe::a:2]"
             weight: 6
-          - hostname: "[fcfe::a:3]"
-            weight: 6
         proxy_ssh_proxy_protocol: true
 
     - role: ls1intum.artemis.firewall

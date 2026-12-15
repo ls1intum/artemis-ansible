@@ -77,3 +77,6 @@ proxy_log_tls_details: true
 slow_query_report_recipients:
   - artemis@xcit.tum.de
   - ls1.itg@in.tum.de
+
+# The group of the node that runs the PlantUML renderer and the JPlag worker
+artemis_services_group: artemis_production_services

@@ -182,3 +182,21 @@ artemis_deployment_user_comment: "User to deploy artemis to this host"
 
 # Lower the entropy bits to fix a bug with TSAN and MSAN C exercises
 entropy_bits_override: 30
+
+##############################################################################
+# Services node
+##############################################################################
+# One former core node runs the PlantUML renderer and the JPlag worker with Docker Compose (services_node role). Its
+# group is set per environment as artemis_services_group.
+
+# Shared by both sides: the renderer publishes this port, the cores and the AI workers call it.
+services_node_plantuml_port: 8079
+
+# The WireGuard network encrypts the hop, so plain http is enough. The address is the WireGuard address of the node.
+artemis_plantuml_url: "http://[{{ hostvars[groups[artemis_services_group][0]].wireguard_interface_address }}]:{{ services_node_plantuml_port }}"
+ai_worker_plantuml_url: "{{ artemis_plantuml_url }}"
+
+# The JPlag worker dials Valkey with its own ACL user, which can only touch the keys of the plagiarism queue. The
+# valkey role creates the user, the services_node role gives the credentials to the worker. Add valkey_jplag_password
+# to the vault secret of the environment before the first run.
+valkey_jplag_password: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('valkey_jplag_password') }}"

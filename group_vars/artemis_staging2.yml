@@ -73,3 +73,6 @@ artemis_rate_limit:
   exempt_addresses:
     - "131.159.89.112"
     - "2a09:80c0:89::112"
+
+# The group of the node that runs the PlantUML renderer and the JPlag worker
+artemis_services_group: artemis_staging2_services
