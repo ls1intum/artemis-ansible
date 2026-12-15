@@ -110,6 +110,8 @@ artemis_llm:
     cloudfast: { endpoint: logos, model: gpt-6.1-terra, api: responses, reasoning-effort: none }
     embed: { endpoint: logos, model: Qwen/Qwen3-Embedding-8B, api: embeddings }
     selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
+    # Course Home welcomes need no reasoning: Qwen4 otherwise often spends the whole output budget on it and needs 1-4 s.
+    selfhostedfast: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses, reasoning-effort: none }
 
 # Assignments of modules that are off on a server are not read there.
 artemis_llm_assignments:
