@@ -1,0 +1,45 @@
+---
+# Tasks that take Artemis off a former core node, so that the services node holds none of its secrets and does not mount
+# the storage of the cores. Imported by the services playbooks and run only with -e services_retire_artemis=true.
+#
+# Left in place on purpose: the WAR, the logs and the data below the working directory, for a rollback and for
+# forensics. Network allowlists elsewhere name the whole node network (pg_hba.conf allows fcfe::a:0/112, the NFS export
+# allows the WireGuard network), so the address of this host stays inside them. What keeps the node out is that it no
+# longer holds the database password, the JWT secret or the mount.
+
+- name: Stop and disable the units of a core node
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - artemis.service
+    - mnt-storage.mount
+  become: true
+  register: services_retire_units
+  # A node without the unit has nothing to stop
+  failed_when:
+    - services_retire_units is failed
+    - "'Could not find the requested service' not in (services_retire_units.msg | default(''))"
+    - "'not found' not in (services_retire_units.msg | default(''))"
+  when: services_retire_artemis | default(false) | bool
+
+- name: Remove the unit files and the file with the secrets of the core
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/artemis.service
+    - /etc/systemd/system/mnt-storage.mount
+    - "{{ services_retire_artemis_directory | default('/opt/artemis') }}/application-prod.yml"
+  become: true
+  register: services_retire_files
+  when: services_retire_artemis | default(false) | bool
+
+- name: Reload systemd after removing the units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+  when:
+    - services_retire_artemis | default(false) | bool
+    - services_retire_files is changed
