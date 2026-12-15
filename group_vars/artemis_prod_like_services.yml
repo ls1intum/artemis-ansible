@@ -1,0 +1,7 @@
+---
+# Hosts of the services_node role: the PlantUML renderer and the JPlag worker.
+
+# The tag of the images is the Artemis version, so a version update of the environment updates the services too.
+services_node_artemis_version: "{{ artemis_version }}"
+
+services_node_jplag_redis_password: "{{ valkey_jplag_password }}"

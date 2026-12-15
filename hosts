@@ -141,7 +141,12 @@ weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate
 # Artemis Staging 1
 ###############################
 [artemis_staging1_core]
-node[1:3].staging1.artemis.cit.tum.de
+node[1:2].staging1.artemis.cit.tum.de
+
+# A former core node. It runs Docker Compose with the PlantUML renderer and the JPlag worker, no Artemis, and it is
+# not an upstream of the proxy.
+[artemis_staging1_services]
+node3.staging1.artemis.cit.tum.de
 
 [artemis_staging1_agents]
 agent0[1:3].staging1.artemis.cit.tum.de
@@ -167,6 +172,7 @@ proxy.staging1.artemis.cit.tum.de
 
 [artemis_staging1:children]
 artemis_staging1_nodes
+artemis_staging1_services
 artemis_staging1_db
 artemis_staging1_broker
 artemis_staging1_valkey
@@ -178,7 +184,12 @@ artemis_staging1_proxy
 # Artemis Staging 2
 ###############################
 [artemis_staging2_core]
-node[1:3].staging2.artemis.cit.tum.de
+node[1:2].staging2.artemis.cit.tum.de
+
+# A former core node. It runs Docker Compose with the PlantUML renderer and the JPlag worker, no Artemis, and it is
+# not an upstream of the proxy.
+[artemis_staging2_services]
+node3.staging2.artemis.cit.tum.de
 
 [artemis_staging2_agents]
 agent0[1:3].staging2.artemis.cit.tum.de
@@ -204,6 +215,7 @@ proxy.staging2.artemis.cit.tum.de
 
 [artemis_staging2:children]
 artemis_staging2_nodes
+artemis_staging2_services
 artemis_staging2_db
 artemis_staging2_broker
 artemis_staging2_valkey
@@ -215,7 +227,12 @@ artemis_staging2_proxy
 ###############################
 
 [artemis_production_core]
-node[1:4].production.artemis.cit.tum.de
+node[1:3].production.artemis.cit.tum.de
+
+# A former core node. It runs Docker Compose with the PlantUML renderer and the JPlag worker, no Artemis, and it is
+# not an upstream of the proxy.
+[artemis_production_services]
+node4.production.artemis.cit.tum.de
 
 [artemis_production_buildagent]
 agent0[1:9].production.artemis.cit.tum.de
@@ -242,6 +259,7 @@ proxy.production.artemis.cit.tum.de
 
 [artemis_production:children]
 artemis_production_nodes
+artemis_production_services
 artemis_production_db
 artemis_production_broker
 artemis_production_valkey
@@ -252,6 +270,11 @@ artemis_production_proxy
 artemis_production
 artemis_staging1
 artemis_staging2
+
+[artemis_prod_like_services:children]
+artemis_production_services
+artemis_staging1_services
+artemis_staging2_services
 
 [artemis_prod_like_core:children]
 artemis_production_core

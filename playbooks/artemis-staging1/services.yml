@@ -1,0 +1,49 @@
+---
+# The services node runs the PlantUML renderer and the JPlag worker with Docker Compose. It is a former core node.
+#
+# Move a core node to this role in this order:
+#   1. Remove the node from the proxy upstreams and apply the proxy playbook, so no request reaches it any more.
+#   2. Add valkey_jplag_password to the vault secret and apply the valkey playbook, which creates the ACL user of the
+#      worker.
+#   3. Run this playbook with -e services_retire_artemis=true. It stops and disables the Artemis service, then sets up
+#      Docker, the firewall and the services.
+#   4. Apply the nodes-update-config playbook so that the cores learn the renderer URL (artemis_plantuml_url).
+#
+# Later runs need no extra variable. A version update of the environment (-e artemis_version=...) also updates the
+# images here, because their tag is the Artemis version.
+
+- name: Retire Artemis on the services node
+  hosts: artemis_staging1_services
+  gather_facts: false
+  tags: retire
+  tasks:
+    - name: Stop and disable the Artemis service
+      ansible.builtin.systemd_service:
+        name: artemis
+        state: stopped
+        enabled: false
+      become: true
+      register: services_retire_artemis_result
+      # A node without the unit has nothing to stop
+      failed_when:
+        - services_retire_artemis_result is failed
+        - "'Could not find the requested service' not in (services_retire_artemis_result.msg | default(''))"
+      when: services_retire_artemis | default(false) | bool
+
+- name: Setup the services node
+  hosts: artemis_staging1_services
+
+  roles:
+    - role: geerlingguy.docker
+      become: true
+      tags: docker
+      vars:
+        docker_install_compose: true
+
+    - role: ls1intum.artemis.firewall
+      tags: firewall
+      vars:
+        firewall_hostgroup: nodes
+
+    - role: ls1intum.artemis.services_node
+      tags: services

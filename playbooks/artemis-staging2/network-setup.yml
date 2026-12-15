@@ -1,6 +1,6 @@
 ---
 - name: Setup Cluster Network and NAT on Nodes
-  hosts: artemis_staging2_nodes
+  hosts: artemis_staging2_nodes:artemis_staging2_services
 
   roles:
     - role: mrlesmithjr.netplan
@@ -35,7 +35,7 @@
       become: true
 
 - name: Setup Cluster Network and Forward Proxy
-  hosts: artemis_staging2:!artemis_staging2_proxy:!artemis_staging2_nodes
+  hosts: artemis_staging2:!artemis_staging2_proxy:!artemis_staging2_nodes:!artemis_staging2_services
 
   roles:
     - role: mrlesmithjr.netplan
