@@ -1,6 +1,7 @@
 ---
+# The AI Worker reaches Logos and the container registries directly through NAT, like the build agents.
 - name: Setup Cluster Network and NAT on Nodes
-  hosts: artemis_staging1_nodes
+  hosts: artemis_staging1_nodes:artemis_staging1_generation_workers
 
   roles:
     - role: mrlesmithjr.netplan
@@ -35,7 +36,7 @@
       become: true
 
 - name: Setup Cluster Network and Forward Proxy
-  hosts: artemis_staging1:!artemis_staging1_proxy:!artemis_staging1_nodes
+  hosts: artemis_staging1:!artemis_staging1_proxy:!artemis_staging1_nodes:!artemis_staging1_generation_workers
 
   roles:
     - role: mrlesmithjr.netplan
