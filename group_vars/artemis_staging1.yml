@@ -1,7 +1,7 @@
 ---
 artemis_server_url: "https://staging1.artemis.cit.tum.de"
 
-artemis_version: "10.6"
+artemis_version: "10.9"
 
 var_vault_group: "test/staging1"
 

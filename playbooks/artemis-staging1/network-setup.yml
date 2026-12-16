@@ -1,7 +1,6 @@
 ---
-# The AI Worker reaches Logos and the container registries directly through NAT, like the build agents.
 - name: Setup Cluster Network and NAT on Nodes
-  hosts: artemis_staging1_nodes:artemis_staging1_generation_workers
+  hosts: artemis_staging1_nodes:!artemis_staging1_generation_workers
 
   roles:
     - role: mrlesmithjr.netplan
@@ -35,8 +34,45 @@
       https_proxy: "http://proxy.in.tum.de:8080"
       become: true
 
+# The AI Worker reaches Logos and the container registries directly through NAT, like the build agents.
+# Its VM has a different interface name.
+- name: Setup Cluster Network and NAT on the AI Worker
+  hosts: artemis_staging1_generation_workers
+
+  roles:
+    - role: mrlesmithjr.netplan
+      netplan_configuration:
+        network:
+          version: 2
+          ethernets:
+            ens33:
+              addresses:
+                - "{{ wireguard_host_ipv6_address }}/64"
+                - "{{ host_ipv4_address }}/25"
+              dhcp4-overrides:
+                use-routes: false
+              dhcp6-overrides:
+                use-routes: false
+              nameservers:
+                addresses:
+                  - 131.159.254.1
+              routes:
+                - to: 172.16.0.0/12
+                  via: 172.24.70.254
+                - to: 131.159.0.0/16
+                  via: 172.24.70.254
+                - to: default
+                  via: 172.24.70.250
+                - to: default
+                  via: "fd00::ffff:1"
+
+    - role: tomereli.proxy
+      http_proxy: "http://proxy.in.tum.de:8080"
+      https_proxy: "http://proxy.in.tum.de:8080"
+      become: true
+
 - name: Setup Cluster Network and Forward Proxy
-  hosts: artemis_staging1:!artemis_staging1_proxy:!artemis_staging1_nodes:!artemis_staging1_generation_workers
+  hosts: artemis_staging1:!artemis_staging1_proxy:!artemis_staging1_nodes
 
   roles:
     - role: mrlesmithjr.netplan

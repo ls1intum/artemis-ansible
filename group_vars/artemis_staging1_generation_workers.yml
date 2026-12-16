@@ -1,6 +1,7 @@
 ---
-# The dedicated AI Worker VM of staging1 needs its own Docker daemon. The deployment in #132 defines its Valkey
-# peer and the network access required for Logos and the container registry.
-ai_worker_dedicated_host: true
-ai_worker_id: staging1-generation-1
-ai_worker_slots: 2
+# The AI Worker of staging1 is an Artemis node of the artemis role with only the aiworker profile (Artemis-aiworker.war,
+# from Artemis 10.9 on). It is neither a core node nor a build agent and runs on a VM of its own with its own Docker
+# daemon for the sandboxes. It reaches core only through Valkey; wireguard.yml peers it with Valkey alone.
+artemis_is_aiworker: true
+artemis_aiworker_id: staging1-generation-1
+artemis_aiworker_slots: 2
