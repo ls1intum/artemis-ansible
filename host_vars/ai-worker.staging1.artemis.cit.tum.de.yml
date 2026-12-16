@@ -1,0 +1,14 @@
+---
+# IPv6 address (with CIDR!) which can be used to access the node - If left blank, ansible will use host facts to fill the address.
+wireguard_host_ipv6_address: 2a09:80c0:ac18:4680::49
+host_ipv4_address: 172.24.70.177
+
+# Address of the node inside the network.
+# Extra services use fcfe::aXXX:N (aXXX = service, N = instance); a001 = AI Workers. affe stays the build agents.
+wireguard_interface_address: "fcfe:0:0:0:0:0:a001:1"
+
+# Wireguard Keys - Automatically generated!
+wireguard_pubkey: 2KXz1zhO94wCaLAnr92JI1HaqPFwg+hPPAvProCAvBg=
+wireguard_privkey: "{{ lookup('hashi_vault', 'artemis/data/test/staging1/wireguard').get('privkey_ai_worker01') }}"
+
+node_id: 2001
