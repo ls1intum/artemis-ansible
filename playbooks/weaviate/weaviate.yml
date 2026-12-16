@@ -14,7 +14,8 @@
       tags: weaviate
       vars:
         weaviate_domain: "{{ inventory_hostname }}"
-        weaviate_build_version: "1.37.2"
+        # Set per host in the inventory, so each instance can be upgraded on its own, one minor version at a time
+        weaviate_build_version: "{{ var_weaviate_version }}"
         weaviate_api_user: weaviate_admin
         weaviate_api_key: "{{ lookup('hashi_vault', 'artemis/data/production/nodes').get('weaviate_apikey') }}"
         letsencrypt_email: "ls1.itg@in.tum.de"
@@ -24,10 +25,8 @@
         weaviate_traefik_memory_limit: "512M"
 
         weaviate_cpu_limit: "6"
-        weaviate_memory_limit: "12G"
-
-        weaviate_multi2vec_cpu_limit: "3"
-        weaviate_multi2vec_memory_limit: "6G"
+        weaviate_memory_limit: "{{ var_weaviate_memory_limit | default('12G') }}"
+        weaviate_gomemlimit: "{{ var_weaviate_gomemlimit | default('') }}"
 
         weaviate_enable_automated_backups: true
         weaviate_backup_schedule: "0 2 * * *"
