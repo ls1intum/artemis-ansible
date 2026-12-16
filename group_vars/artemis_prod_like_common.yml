@@ -112,12 +112,15 @@ artemis_llm:
     selfhosted: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses }
     # Course Home welcomes need no reasoning: Qwen4 otherwise often spends the whole output budget on it and needs 1-4 s.
     selfhostedfast: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses, reasoning-effort: none }
+    # Like selfhosted, but without HTTP retries: exercise generation counts and limits every model call itself.
+    selfhostednoretry: { endpoint: logos, model: Qwen/Qwen4-35B-A3B, api: responses, max-retries: 0 }
 
 # Assignments of modules that are off on a server are not read there.
 artemis_llm_assignments:
   hyperion.llm-presets.default: cloud
   hyperion.quiz-pool.generator-llm-preset: selfhosted
   hyperion.quiz-pool.judge-llm-preset: selfhosted
+  hyperion.agent.llm-preset: selfhostednoretry
   atlas.atlasllm.llm-presets.default: cloudsmall
   atlas.atlasllm.llm-presets.chat: cloudfast
   weaviate.embedding-llm-preset: embed
