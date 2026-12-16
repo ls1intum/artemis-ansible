@@ -24,7 +24,7 @@ atlas:
 
 athena:
   url: "https://athena-staging.aet.cit.tum.de"
-  secret: "{{ lookup('hashi_vault', 'kv/data/artemis/common/athena-staging').get('secret') }}"
+  secret: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('athena_secret') }}"
 
 weaviate:
   http_host: weaviate-staging.artemis.cit.tum.de

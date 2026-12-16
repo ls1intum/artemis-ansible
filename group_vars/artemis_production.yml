@@ -19,6 +19,12 @@ athena:
   url: "https://athena.aet.cit.tum.de"
   secret: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('athena_secret') }}"
 
+# Route Course Home welcomes according to the student's Local AI or Cloud AI choice.
+artemis_course_home_ai_enabled: true
+artemis_llm_assignments:
+  course-home.ai.local-llm-preset: selfhostedfast
+  course-home.ai.cloud-llm-preset: cloudfast
+
 weaviate:
   http_host: weaviate-prod.artemis.cit.tum.de
   collection_prefix: "Artemis_prod_"
@@ -57,6 +63,11 @@ redirects:
     ssl_certificate_key_path: /etc/letsencrypt/live/artemis.tum.de/privkey.pem
     default_server: false
     to: "{{ artemis_server_url }}"
+
+# Keeps the TLS version, cipher and key exchange group at the end of each access log line. The format was switched on
+# by hand on 2026-12-06 to measure how many clients still use TLS 1.2. Without this variable the proxy role restores the
+# stock log format at the next rollout.
+proxy_log_tls_details: true
 
 ##############################################################################
 # Database Configuration
