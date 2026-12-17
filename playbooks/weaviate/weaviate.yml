@@ -17,7 +17,8 @@
         # Set per host in the inventory, so each instance can be upgraded on its own, one minor version at a time
         weaviate_build_version: "{{ var_weaviate_version }}"
         weaviate_api_user: weaviate_admin
-        weaviate_api_key: "{{ lookup('hashi_vault', 'artemis/data/production/nodes').get('weaviate_apikey') }}"
+        # Per host in the inventory; a missing field fails the run instead of writing an empty key
+        weaviate_api_key: "{{ lookup('hashi_vault', var_weaviate_vault_path)[var_weaviate_vault_field] }}"
         letsencrypt_email: "ls1.itg@in.tum.de"
         weaviate_allowed_ips: "172.24.152.0/24,2a09:80c0:ac18:9800::/64,131.159.89.0/25,2a09:80c0:89::/64,131.159.89.128/25,2a09:80c0:89:1::/64,127.0.0.0/8,::1,192.168.0.0/16,172.24.70.0/25,2a09:80c0:ac18:4600::/64,172.24.70.128/25,2a09:80c0:ac18:4680::/64" # VPN, il01_7, il01_8, localhost, docker network, il01_2, il01_6
 

@@ -132,10 +132,13 @@ hermes-staging.artemis.cit.tum.de var_hermes_environment=test hermes_apns_prod_e
 
 # var_weaviate_version: upgrade one minor version at a time, each to its latest patch release
 # (https://docs.weaviate.io/deploy/migration).
+# var_weaviate_vault_path and var_weaviate_vault_field: the Vault secret of the API key, the same one the clients of the
+# instance read (production: Artemis production; staging: Artemis staging 1 and 2, which hold the same value; test: the
+# Artemis test servers).
 [weaviate]
-weaviate-prod.artemis.cit.tum.de var_instance_name=weaviate var_weaviate_version=1.41.3 var_weaviate_memory_limit=20G var_weaviate_gomemlimit=16GiB
-weaviate-test.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3
-weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3
+weaviate-prod.artemis.cit.tum.de var_instance_name=weaviate var_weaviate_version=1.41.3 var_weaviate_memory_limit=20G var_weaviate_gomemlimit=16GiB var_weaviate_vault_path=artemis/data/production/nodes var_weaviate_vault_field=weaviate_apikey
+weaviate-test.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3 var_weaviate_vault_path=artemis/data/test/artemistestcommon var_weaviate_vault_field=weaviate_key
+weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3 var_weaviate_vault_path=artemis/data/test/staging1/nodes var_weaviate_vault_field=weaviate_apikey
 
 ###############################
 # Artemis Staging 1
