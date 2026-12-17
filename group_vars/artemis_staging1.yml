@@ -26,6 +26,20 @@ athena:
   url: "https://athena-staging.aet.cit.tum.de"
   secret: "{{ lookup('hashi_vault', 'artemis/data/' + var_vault_group + '/nodes').get('athena_secret') }}"
 
+# Logos omits the cost of local calls. Count only external API charges, excluding GPU operating costs.
+# A separate price list keeps the cloud presets on provider-reported prices.
+artemis_llm:
+  endpoints:
+    logoslocal:
+      base-url: "{{ artemis_llm.endpoints.logos['base-url'] }}"
+      api-key: "{{ artemis_llm.endpoints.logos['api-key'] }}"
+      prices-usd-per-million:
+        - { model: Qwen/Qwen4-35B-A3B, input: 0, cached-input: 0, output: 0 }
+  presets:
+    selfhosted: { endpoint: logoslocal }
+    selfhostedfast: { endpoint: logoslocal }
+    selfhostednoretry: { endpoint: logoslocal }
+
 # Route Course Home welcomes according to the student's Local AI or Cloud AI choice.
 artemis_course_home_ai_enabled: true
 artemis_llm_assignments:

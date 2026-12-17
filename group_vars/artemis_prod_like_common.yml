@@ -98,7 +98,7 @@ artemis_local_llm_deployment_enabled: true
 artemis_hyperion_enabled: true
 
 # LLM catalog and preset assignments (https://docs.artemis.tum.de/admin/llm-configuration).
-# Logos reports the cost of each call, so no price list is needed.
+# Logos reports USD charges for priced cloud calls. Local models have no metered API charge.
 artemis_llm:
   endpoints:
     logos:
