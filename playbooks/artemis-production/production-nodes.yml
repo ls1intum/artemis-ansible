@@ -24,3 +24,4 @@
 
     - role: ls1intum.artemis.legal
       tags: legal
+      when: inventory_hostname not in groups['artemis_production_generation_workers']
