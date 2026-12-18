@@ -1,7 +1,7 @@
-ansible==13.0.0
-ansible-compat==25.8.2
-ansible-core==2.20.0
-ansible-lint==25.9.2
+ansible==15.1.0
+ansible-compat==26.11.1
+ansible-core==2.22.1
+ansible-lint==26.11.1
 attrs==25.4.0
 black==25.9.0
 bracex==2.6
@@ -9,7 +9,7 @@ certifi==2025.10.5
 cffi==2.0.0
 charset-normalizer==3.4.4
 click==8.3.0
-cryptography==46.0.5
+cryptography==46.0.7
 distro==1.9.0
 filelock==3.20.3
 hvac==2.4.0
@@ -21,7 +21,7 @@ jsonschema-specifications==2025.9.1
 MarkupSafe==3.0.3
 mypy_extensions==1.1.0
 packaging==25.0
-pathspec==0.12.1
+pathspec==1.0.3
 platformdirs==4.5.0
 pycparser==2.23
 pytokens==0.2.0
@@ -29,10 +29,10 @@ PyYAML==6.0.3
 referencing==0.37.0
 requests==2.32.5
 resolvelib==1.2.1
-rpds-py==0.28.0
+rpds-py==2026.9.1
 ruamel.yaml==0.18.16
 subprocess-tee==0.4.2
 urllib3==2.6.3
 wcmatch==10.1
-yamllint==1.37.1
+yamllint==1.38.0
 zipp==3.23.0

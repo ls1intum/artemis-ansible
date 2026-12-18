@@ -18,10 +18,13 @@
         download_artemis_application: true
         restart_artemis: true
 
+    # Changed rules can restart Docker, which stops the build containers and the AI Worker's sandboxes.
     - role: ls1intum.artemis.firewall
       tags: firewall
       vars:
         firewall_hostgroup: nodes
 
+    # The AI Worker serves no web pages.
     - role: ls1intum.artemis.legal
       tags: legal
+      when: inventory_hostname in groups['artemis_staging1_core']
