@@ -5,3 +5,4 @@
 artemis_is_aiworker: true
 artemis_aiworker_id: staging1-generation-1
 artemis_aiworker_slots: 2
+artemis_aiworker_sandbox_image: "ghcr.io/ls1intum/artemis-hyperion-sandbox:java25-3"
