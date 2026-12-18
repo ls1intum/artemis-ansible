@@ -1,4 +1,4 @@
 ---
-# Each VM runs only Artemis-aiworker.war. Keep its ID in the production coordinators' artemis_aiworker_ids.
 artemis_is_aiworker: true
+artemis_aiworker_id: production-generation-1
 artemis_aiworker_slots: 2
