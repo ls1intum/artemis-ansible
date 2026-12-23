@@ -1,0 +1,18 @@
+---
+var_pyris_vault_path: artemis/data/test/pyris
+
+# The "Deploy to Pyris Test" workflow starts pull request images. Such an image keeps running until this playbook
+# changes docker.env or pyris-docker.sh.
+pyris_build_version: pyris-main-8bc9473e8cc8b27e8f8a6ea56f8e9472efa9ff81
+
+pyris_general_config:
+  api_keys:
+    # The secret that the Artemis test servers send
+    - token: "{{ lookup('hashi_vault', 'artemis/data/test/artemistestcommon')['iris_secret'] }}"
+  env_vars:
+    SENTRY_ENVIRONMENT: staging # also the environment name in Langfuse
+  langfuse:
+    enabled: true
+  weaviate:
+    host: weaviate-test.artemis.cit.tum.de
+    api_key: "{{ lookup('hashi_vault', 'artemis/data/test/artemistestcommon')['weaviate_key'] }}"
