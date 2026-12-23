@@ -8,6 +8,8 @@
 # This is the SSH access to the hosts (port 22), not Git over SSH (port 7921), which Artemis configures itself.
 # Open SSH sessions are not closed, the daemon only reloads its configuration.
 #
+# No other playbook includes this one: run it again after setting up a new host.
+#
 #   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1 --check --diff
 #   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1
 #
