@@ -35,6 +35,16 @@
   any_errors_fatal: true
 
   vars:
+    # All finite-field methods of OpenSSH, also those that are off by default: an earlier setting on the host may have
+    # turned them on, and it would win over the drop-in below.
+    ssh_key_exchange_removed:
+      - diffie-hellman-group1-sha1
+      - diffie-hellman-group14-sha1
+      - diffie-hellman-group14-sha256
+      - diffie-hellman-group16-sha512
+      - diffie-hellman-group18-sha512
+      - diffie-hellman-group-exchange-sha1
+      - diffie-hellman-group-exchange-sha256
     # Asks the running daemon, not its configuration files, so that a reload that did not happen is noticed. The client
     # offers finite-field Diffie-Hellman only, and a daemon without it refuses before any authentication.
     ssh_key_exchange_probe:
@@ -42,7 +52,7 @@
       - -F
       - none
       - -o
-      - KexAlgorithms=diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256
+      - "KexAlgorithms={{ ssh_key_exchange_removed | join(',') }}"
       - -o
       - BatchMode=yes
       - -o
