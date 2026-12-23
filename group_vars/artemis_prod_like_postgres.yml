@@ -94,6 +94,13 @@ postgresql_global_config_options:
   - option: port
     value: "{{ artemis_database_port }}"
 
+  # The PostgreSQL default plus two exclusions: finite-field Diffie-Hellman key exchange, for which PostgreSQL falls
+  # back to a built-in 2048 bit group, and DSA certificates. It only affects TLS 1.2: for TLS 1.3 PostgreSQL offers
+  # elliptic curves only (ssl_groups). Artemis itself connects without TLS inside the WireGuard network, so this is
+  # about psql and other clients that ask for TLS.
+  - option: ssl_ciphers
+    value: "HIGH:MEDIUM:+3DES:!aNULL:!kDHE:!aDSS"
+
   # Postgres forks a backend process per connection, so connections cost far more here than the 2000
   # the MySQL config allowed with its thread cache. Artemis reaches the database through per-node
   # HikariCP pools, which is what actually bounds concurrency, so this only has to cover those pools

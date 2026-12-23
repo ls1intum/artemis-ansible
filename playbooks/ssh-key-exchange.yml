@@ -1,0 +1,74 @@
+---
+# Removes finite-field Diffie-Hellman (diffie-hellman-*) from the key exchange methods of the SSH daemon.
+#
+# Ubuntu 24.04 offers it by default, including a group with only 2048 bits. Ubuntu 26.04 no longer does, so on these
+# hosts the setting changes nothing. All other methods of the installed OpenSSH version stay as they are: the drop-in
+# removes methods from the default list instead of replacing it, so a newer OpenSSH can still add better ones.
+#
+# This is the SSH access to the hosts (port 22), not Git over SSH (port 7921), which Artemis configures itself.
+# Open SSH sessions are not closed, the daemon only reloads its configuration.
+#
+#   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1 --check --diff
+#   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1
+#
+# Roll back: delete /etc/ssh/sshd_config.d/10-key-exchange.conf and run "systemctl reload ssh".
+
+- name: Check that a target was given
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Require ssh_key_exchange_target
+      ansible.builtin.assert:
+        that: ssh_key_exchange_target is defined and (ssh_key_exchange_target | string | length > 0)
+        fail_msg: >-
+          Pass the host or group to act on, e.g.
+          -e ssh_key_exchange_target=artemis_staging1
+
+- name: Remove finite-field Diffie-Hellman from the SSH daemon
+  hosts: "{{ ssh_key_exchange_target | default('ssh_key_exchange_target_undefined') }}"
+  gather_facts: false
+  become: true
+  # One host first, so that a mistake cannot lock out a whole environment
+  serial:
+    - 1
+    - "100%"
+  any_errors_fatal: true
+
+  tasks:
+    - name: Exclude finite-field Diffie-Hellman
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-key-exchange.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+        content: |
+          # Ansible managed: Do not make changes here - they will be overwritten.
+          KexAlgorithms -diffie-hellman-*
+      notify: Reload the SSH daemon
+
+    - name: Reload the SSH daemon before the check
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the configuration that the SSH daemon uses
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -T
+      register: ssh_key_exchange_effective
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Check that no finite-field Diffie-Hellman is left
+      ansible.builtin.assert:
+        that:
+          - ssh_key_exchange_effective.stdout is search('(?m)^kexalgorithms ')
+          - ssh_key_exchange_effective.stdout is not search('(?m)^kexalgorithms .*diffie-hellman')
+        fail_msg: The SSH daemon still offers diffie-hellman-*. Look for a KexAlgorithms line that is read earlier.
+      when: not ansible_check_mode
+
+  handlers:
+    - name: Reload the SSH daemon
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
