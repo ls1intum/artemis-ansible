@@ -30,8 +30,8 @@
                   via: "fd00::ffff:1"
 
     - role: tomereli.proxy
-      http_proxy: "http://proxy.in.tum.de:8080"
-      https_proxy: "http://proxy.in.tum.de:8080"
+      http_proxy: "http://proxy.in.tum.de:8080" # noqa: var-naming[no-role-prefix]
+      https_proxy: "http://proxy.in.tum.de:8080" # noqa: var-naming[no-role-prefix]
       become: true
 
 - name: Setup Cluster Network and Forward Proxy
@@ -49,8 +49,8 @@
               dhcp4: true
 
     - role: tomereli.proxy
-      http_proxy: "http://proxy.in.tum.de:8080"
-      https_proxy: "http://proxy.in.tum.de:8080"
+      http_proxy: "http://proxy.in.tum.de:8080" # noqa: var-naming[no-role-prefix]
+      https_proxy: "http://proxy.in.tum.de:8080" # noqa: var-naming[no-role-prefix]
       become: true
 
 - name: Setup Proxy Network
