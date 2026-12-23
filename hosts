@@ -141,6 +141,12 @@ weaviate-test.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_ve
 weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate_version=1.41.3 var_weaviate_vault_path=artemis/data/test/staging1/nodes var_weaviate_vault_field=weaviate_apikey
 
 ###############################
+# Pyris
+###############################
+[pyris]
+pyris-test.artemis.cit.tum.de
+
+###############################
 # Artemis Staging 1
 ###############################
 [artemis_staging1_core]

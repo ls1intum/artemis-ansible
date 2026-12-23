@@ -1,0 +1,239 @@
+---
+##############################################################################
+# Pyris (Iris) Configuration
+#
+# The models and their assignment to the pipelines are the same on every instance, so the test server shows what
+# production will do. The host_vars of an instance hold only what differs.
+#
+# Field reference: https://github.com/ls1intum/Pyris/blob/main/docs/docs/admin/llm-configuration.md
+# Roll out a change of the models: ansible-playbook playbooks/pyris/pyris.yml --limit <host> --tags pyris_config
+##############################################################################
+
+# Fields: logos_api_key, azure_api_key, azure_endpoint, cohere_api_key, cohere_endpoint, langfuse_public_key,
+# langfuse_secret_key
+pyris_secrets: "{{ lookup('hashi_vault', var_pyris_vault_path) }}"
+
+##############################################################################
+# llm_config.yml
+##############################################################################
+
+pyris_logos_url: "https://logos.aet.cit.tum.de/v1"
+
+# Cloud models through the Responses API, with the list prices of OpenAI in EUR. An entry must not repeat a key of its
+# base, Ansible warns about that.
+pyris_cloud_model: &cloud_model
+  type: openai_chat
+  base_url: "{{ pyris_logos_url }}"
+  api_key: "{{ pyris_secrets.logos_api_key }}"
+  supports_temperature: false
+  supports_reasoning_effort: true
+  reasoning_effort_values: [none, low, medium, high, xhigh]
+  use_responses_api: true
+  long_context_threshold_tokens: 272000
+  long_context_input_cost_multiplier: 2.0
+  long_context_output_cost_multiplier: 1.5
+
+# The Qwen4 chat template accepts the efforts low, high and xhigh. Logos raises medium to high.
+pyris_qwen4_thinking: &qwen4_thinking
+  type: openai_chat
+  model: Qwen/Qwen4-35B-A3B
+  base_url: "{{ pyris_logos_url }}"
+  api_key: "{{ pyris_secrets.logos_api_key }}"
+  supports_temperature: false
+  supports_reasoning_effort: true
+  reasoning_effort_values: [low, high, xhigh]
+  leading_system_message_only: true
+  reasoning_token_allowance: 4096
+  use_responses_api: false
+  cost_per_million_input_token: 0
+  cost_per_million_output_token: 0
+
+pyris_llm_config:
+  - <<: *cloud_model
+    id: gpt-6-luna-low
+    name: GPT 6 Luna (low effort)
+    description: GPT 6 Luna via LOGOS (Responses API), low reasoning effort for side tasks
+    model: gpt-6-luna
+    reasoning_effort: low
+    cost_per_million_input_token: 0.0891
+    cost_per_million_cached_input_token: 0.0089
+    cost_per_million_cache_write_input_token: 0.1114
+    cost_per_million_output_token: 0.4454
+  - <<: *cloud_model
+    id: gpt-6.1-terra-medium
+    name: GPT 6.1 Terra (medium effort)
+    description: GPT 6.1 Terra via LOGOS (Responses API), medium reasoning effort
+    model: gpt-6.1-terra
+    reasoning_effort: medium
+    cost_per_million_input_token: 0.891
+    cost_per_million_cached_input_token: 0.0446
+    cost_per_million_cache_write_input_token: 1.1138
+    cost_per_million_output_token: 4.455
+  - <<: *cloud_model
+    id: gpt-6.1-sol-medium
+    name: GPT 6.1 Sol (medium effort)
+    description: GPT 6.1 Sol via LOGOS (Responses API), medium reasoning effort for heavier side tasks
+    model: gpt-6.1-sol
+    reasoning_effort: medium
+    cost_per_million_input_token: 1.7817
+    cost_per_million_cached_input_token: 0.0891
+    cost_per_million_cache_write_input_token: 2.2272
+    cost_per_million_output_token: 8.9087
+
+  - <<: *qwen4_thinking
+    id: Qwen/Qwen4-35B-A3B
+    name: Qwen4 35B A3B
+    description: Qwen4 35B A3B on Logos (vLLM, OpenAI-compatible), thinking at high effort
+    reasoning_effort: high
+    extra_body: { chat_template_kwargs: { enable_thinking: true } }
+  # Without these values vLLM samples with the defaults of the model (temperature 1.0). Benchmark: ls1intum/Pyris#241.
+  - <<: *qwen4_thinking
+    id: Qwen/Qwen4-35B-A3B-chat
+    name: Qwen4 35B A3B (chat)
+    description: Qwen4 35B A3B on Logos for the chat, thinking at high effort, less random sampling
+    reasoning_effort: high
+    extra_body: { chat_template_kwargs: { enable_thinking: true }, temperature: 0.6, top_p: 0.95 }
+  - <<: *qwen4_thinking
+    id: Qwen/Qwen4-35B-A3B-low
+    name: Qwen4 35B A3B (low)
+    description: Qwen4 35B A3B on Logos, thinking at low effort (title, suggestions, query rewrites)
+    reasoning_effort: low
+    extra_body: { chat_template_kwargs: { enable_thinking: true } }
+  - id: Qwen/Qwen4-35B-A3B-nothink
+    name: Qwen4 35B A3B (no thinking)
+    description: Qwen4 35B A3B on Logos, thinking off (citation labels)
+    type: openai_chat
+    model: Qwen/Qwen4-35B-A3B
+    base_url: "{{ pyris_logos_url }}"
+    api_key: "{{ pyris_secrets.logos_api_key }}"
+    supports_temperature: false
+    extra_body: { chat_template_kwargs: { enable_thinking: false } }
+    leading_system_message_only: true
+    use_responses_api: false
+    cost_per_million_input_token: 0
+    cost_per_million_output_token: 0
+
+  - id: Qwen/Qwen3-Embedding-8B
+    name: Qwen3 Embedding 8B
+    description: Qwen3 Embedding 8B on Logos (vLLM, OpenAI-compatible)
+    type: openai_embedding
+    model: Qwen/Qwen3-Embedding-8B
+    base_url: "{{ pyris_logos_url }}"
+    api_key: "{{ pyris_secrets.logos_api_key }}"
+    cost_per_million_input_token: 0
+  - id: Qwen/Qwen3-Reranker-8B
+    name: Qwen3 Reranker 8B
+    description: Qwen3 Reranker 8B on Logos (vLLM rerank), used by the global search list and answer
+    type: vllm_rerank
+    model: Qwen/Qwen3-Reranker-8B
+    base_url: "{{ pyris_logos_url }}"
+    api_key: "{{ pyris_secrets.logos_api_key }}"
+    rerank_floor_calibrated: true
+  - id: cohere
+    name: Cohere Client V4.0 Pro
+    description: Cohere V4.0 Pro rerank client
+    type: cohere_azure
+    model: Cohere-rerank-v4.0-pro
+    endpoint: "{{ pyris_secrets.cohere_endpoint }}"
+    api_key: "{{ pyris_secrets.cohere_api_key }}"
+    cost_per_1k_requests: 2
+  - id: whisper-1
+    name: Whisper 1 (Azure)
+    description: Whisper 1 transcription on Azure
+    type: azure_whisper
+    model: whisper-1
+    endpoint: "{{ pyris_secrets.azure_endpoint }}"
+    azure_deployment: whisper
+    api_version: "2024-06-01"
+    api_key: "{{ pyris_secrets.azure_api_key }}"
+
+##############################################################################
+# application.yml
+##############################################################################
+
+# Pairs of a cloud model and the local model that replaces it when a user selects local AI
+pyris_role_chat: &chat { cloud: gpt-6.1-terra-medium, local: Qwen/Qwen4-35B-A3B-chat }
+pyris_role_heavy: &heavy { cloud: gpt-6.1-sol-medium, local: Qwen/Qwen4-35B-A3B }
+pyris_role_light: &light { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B }
+pyris_role_quick: &quick { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B-low }
+pyris_role_label: &label { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B-nothink }
+
+pyris_general_config:
+  langfuse:
+    host: "https://langfuse.aet.cit.tum.de"
+    public_key: "{{ pyris_secrets.langfuse_public_key }}"
+    secret_key: "{{ pyris_secrets.langfuse_secret_key }}"
+  env_vars:
+    LANGFUSE_FLUSH_AT: "50"
+    LANGFUSE_TIMEOUT: "30"
+  weaviate:
+    port: 443
+    grpc_port: 50051
+    http_secure: true
+    grpc_secure: true
+  local_llm_enabled: true
+  global_search_rerank_results_list: true
+  transcription:
+    enabled: true
+    temp_dir: /data/transcription
+    chunk_duration_seconds: 900
+    download_timeout_seconds: 3600
+    extract_audio_timeout_seconds: 600
+    no_speech_filter_threshold: 0.8
+    whisper_model: whisper-1
+    whisper_max_retries: 6
+    whisper_max_workers: 1
+    whisper_request_timeout_seconds: 300
+  llm_configuration:
+    chat_pipeline:
+      default: { chat: *chat }
+      advanced: { chat: *chat }
+    autonomous_tutor_pipeline:
+      default: { chat: *light }
+    citation_pipeline:
+      default: { chat: *light, keyword_summary: *label }
+      advanced: { chat: *light }
+    code_feedback_pipeline:
+      default: { chat: *light }
+    competency_extraction_pipeline:
+      default: { chat: *heavy }
+    faq_ingestion_pipeline:
+      default: { chat: *light, embedding: &embedding Qwen/Qwen3-Embedding-8B }
+    faq_retrieval_pipeline:
+      default: { chat: *quick, embedding: *embedding }
+    global_search_pipeline:
+      default: { answer: *light, hyde: *light, embedding: *embedding, reranker: Qwen/Qwen3-Reranker-8B }
+    inconsistency_check_pipeline:
+      default: { solver: *light, prettify: *light }
+    interaction_suggestion_pipeline:
+      course: { chat: *quick }
+      exercise: { chat: *quick }
+    lecture_retrieval_pipeline:
+      default: { chat: *quick, embedding: *embedding, reranker: cohere }
+    lecture_transcriptions_retrieval_pipeline:
+      default: { chat: *light, embedding: *embedding, reranker: cohere }
+    lecture_unit_page_ingestion_pipeline:
+      default: { chat: *light, embedding: *embedding }
+      advanced: { chat: *heavy, embedding: *embedding }
+    lecture_unit_pipeline:
+      default: { embedding: *embedding }
+    lecture_unit_segment_retrieval_pipeline:
+      default: { chat: *light, embedding: *embedding, reranker: cohere }
+    lecture_unit_segment_summary_pipeline:
+      default: { chat: *light, embedding: *embedding }
+    lecture_unit_summary_pipeline:
+      default: { chat: *light }
+    mcq_generation_pipeline:
+      default: { chat: *light }
+    rewriting_pipeline:
+      faq: { rewriting: *heavy, consistency: *heavy }
+      problem_statement: { rewriting: *heavy, consistency: *heavy }
+    session_title_generation_pipeline:
+      default: { chat: *quick }
+    struggle_intervention_pipeline:
+      default: { chat: *light }
+    transcription_ingestion_pipeline:
+      default: { chat: *light, embedding: *embedding, vision_chat: *light }
+    tutor_suggestion_pipeline:
+      default: { chat: *light }
+      advanced: { chat: *heavy }

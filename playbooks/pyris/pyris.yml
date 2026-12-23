@@ -1,0 +1,64 @@
+---
+
+- name: Setup Pyris
+  hosts: pyris
+
+  # The Compose files and the Nginx configuration come from this commit of ls1intum/Pyris, independent of the deployed
+  # image: a test image cannot change them.
+  vars:
+    pyris_compose_revision: 8bc9473e8cc8b27e8f8a6ea56f8e9472efa9ff81
+    pyris_compose_checkout: "/opt/pyris/standalone/{{ pyris_compose_revision }}"
+    # The names of the certificate files contain colons. Compose cannot mount such a path, so it gets links. They are
+    # outside of the directory of the certificate client, which replaces the links in there.
+    pyris_certificate_directory: /opt/pyris/certs
+
+  pre_tasks:
+    # A variable with a lookup asks the Vault again at every use. Every model needs one of these secrets.
+    - name: Read the secrets of Pyris once
+      ansible.builtin.set_fact:
+        pyris_secrets: "{{ pyris_secrets }}"
+      no_log: true
+      tags: pyris_config
+
+    - name: Create the certificate link directory
+      become: true
+      ansible.builtin.file:
+        path: "{{ pyris_certificate_directory }}"
+        state: directory
+        mode: "755"
+
+    - name: Link the server certificate
+      become: true
+      ansible.builtin.file:
+        src: "/var/lib/rbg-cert/live/host:f:{{ inventory_hostname }}.{{ item }}.pem"
+        dest: "{{ pyris_certificate_directory }}/{{ item }}.pem"
+        state: link
+      loop: [fullchain, privkey]
+
+    # The certificate client replaces the link to the certificate. The container keeps the file that the link pointed to
+    # when it started, so reloading Nginx is not enough. The client runs the hooks in alphabetical order and stops at the
+    # first one that fails, which is "pveproxy" on every host without Proxmox. The number puts this hook before it.
+    - name: Restart Nginx after a certificate renewal
+      become: true
+      ansible.builtin.copy:
+        dest: /usr/local/cert.d/10-pyris
+        content: |
+          #!/bin/sh
+          docker restart pyris-nginx
+        mode: "755"
+
+    - name: Check out the Compose files
+      become: true
+      ansible.builtin.git:
+        repo: https://github.com/ls1intum/Pyris.git
+        version: "{{ pyris_compose_revision }}"
+        dest: "{{ pyris_compose_checkout }}"
+
+  roles:
+    - role: ls1intum.artemis.pyris
+      vars:
+        pyris_standalone_compose_file: "{{ pyris_compose_checkout }}/compose/pyris-production-external-weaviate.yml"
+        pyris_standalone_project_name: docker
+        pyris_transcription_data_directory: /opt/pyris/transcription-data
+        proxy_ssl_certificate_path: "{{ pyris_certificate_directory }}/fullchain.pem"
+        proxy_ssl_certificate_key_path: "{{ pyris_certificate_directory }}/privkey.pem"
