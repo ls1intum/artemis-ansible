@@ -157,6 +157,7 @@ pyris_role_heavy: &heavy { cloud: gpt-6.1-sol-medium, local: Qwen/Qwen4-35B-A3B 
 pyris_role_light: &light { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B }
 pyris_role_quick: &quick { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B-low }
 pyris_role_label: &label { cloud: gpt-6-luna-low, local: Qwen/Qwen4-35B-A3B-nothink }
+pyris_role_reranker: &reranker { cloud: cohere, local: Qwen/Qwen3-Reranker-8B }
 
 pyris_general_config:
   langfuse:
@@ -209,16 +210,16 @@ pyris_general_config:
       course: { chat: *quick }
       exercise: { chat: *quick }
     lecture_retrieval_pipeline:
-      default: { chat: *quick, embedding: *embedding, reranker: cohere }
+      default: { chat: *quick, embedding: *embedding, reranker: *reranker }
     lecture_transcriptions_retrieval_pipeline:
-      default: { chat: *light, embedding: *embedding, reranker: cohere }
+      default: { chat: *light, embedding: *embedding, reranker: *reranker }
     lecture_unit_page_ingestion_pipeline:
       default: { chat: *light, embedding: *embedding }
       advanced: { chat: *heavy, embedding: *embedding }
     lecture_unit_pipeline:
       default: { embedding: *embedding }
     lecture_unit_segment_retrieval_pipeline:
-      default: { chat: *light, embedding: *embedding, reranker: cohere }
+      default: { chat: *light, embedding: *embedding, reranker: *reranker }
     lecture_unit_segment_summary_pipeline:
       default: { chat: *light, embedding: *embedding }
     lecture_unit_summary_pipeline:
