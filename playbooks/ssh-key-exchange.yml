@@ -34,6 +34,27 @@
     - "100%"
   any_errors_fatal: true
 
+  vars:
+    # Asks the running daemon, not its configuration files, so that a reload that did not happen is noticed. The client
+    # offers finite-field Diffie-Hellman only, and a daemon without it refuses before any authentication.
+    ssh_key_exchange_probe:
+      - ssh
+      - -F
+      - none
+      - -o
+      - KexAlgorithms=diffie-hellman-group14-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout=10
+      - -o
+      - StrictHostKeyChecking=no
+      - -o
+      - UserKnownHostsFile=/dev/null
+      - localhost
+      - "true"
+    ssh_key_exchange_refused: no matching key exchange method found
+
   tasks:
     - name: Exclude finite-field Diffie-Hellman
       ansible.builtin.copy:
@@ -45,30 +66,33 @@
         content: |
           # Ansible managed: Do not make changes here - they will be overwritten.
           KexAlgorithms -diffie-hellman-*
-      notify: Reload the SSH daemon
 
-    - name: Reload the SSH daemon before the check
-      ansible.builtin.meta: flush_handlers
-
-    - name: Read the configuration that the SSH daemon uses
+    - name: Ask the running SSH daemon for finite-field Diffie-Hellman
       ansible.builtin.command:
-        argv:
-          - /usr/sbin/sshd
-          - -T
-      register: ssh_key_exchange_effective
+        argv: "{{ ssh_key_exchange_probe }}"
+      register: ssh_key_exchange_before
       changed_when: false
-      when: not ansible_check_mode
+      failed_when: false
+      check_mode: false
 
-    - name: Check that no finite-field Diffie-Hellman is left
-      ansible.builtin.assert:
-        that:
-          - ssh_key_exchange_effective.stdout is search('(?m)^kexalgorithms ')
-          - ssh_key_exchange_effective.stdout is not search('(?m)^kexalgorithms .*diffie-hellman')
-        fail_msg: The SSH daemon still offers diffie-hellman-*. Look for a KexAlgorithms line that is read earlier.
-      when: not ansible_check_mode
-
-  handlers:
     - name: Reload the SSH daemon
       ansible.builtin.systemd_service:
         name: ssh
         state: reloaded
+      when: ssh_key_exchange_refused not in ssh_key_exchange_before.stderr
+
+    # The connection from before the reload would stay usable even if new logins failed
+    - name: Close the connection of this run
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Check that the running SSH daemon refuses finite-field Diffie-Hellman
+      ansible.builtin.command:
+        argv: "{{ ssh_key_exchange_probe }}"
+      register: ssh_key_exchange_after
+      changed_when: false
+      failed_when: ssh_key_exchange_refused not in ssh_key_exchange_after.stderr
+      when: not ansible_check_mode
