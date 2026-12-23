@@ -1,0 +1,110 @@
+---
+# Removes finite-field Diffie-Hellman (diffie-hellman-*) from the key exchange methods of the SSH daemon.
+#
+# Ubuntu 24.04 offers it by default, including a group with only 2048 bits. Ubuntu 26.04 no longer does, so on these
+# hosts the setting changes nothing. All other methods of the installed OpenSSH version stay as they are: the drop-in
+# removes methods from the default list instead of replacing it, so a newer OpenSSH can still add better ones.
+#
+# This is the SSH access to the hosts (port 22), not Git over SSH (port 7921), which Artemis configures itself.
+# Open SSH sessions are not closed, the daemon only reloads its configuration.
+#
+# No other playbook includes this one: run it again after setting up a new host.
+#
+#   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1 --check --diff
+#   ansible-playbook playbooks/ssh-key-exchange.yml -e ssh_key_exchange_target=artemis_staging1
+#
+# Roll back: delete /etc/ssh/sshd_config.d/10-key-exchange.conf and run "systemctl reload ssh".
+
+- name: Check that a target was given
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Require ssh_key_exchange_target
+      ansible.builtin.assert:
+        that: ssh_key_exchange_target is defined and (ssh_key_exchange_target | string | length > 0)
+        fail_msg: >-
+          Pass the host or group to act on, e.g.
+          -e ssh_key_exchange_target=artemis_staging1
+
+- name: Remove finite-field Diffie-Hellman from the SSH daemon
+  hosts: "{{ ssh_key_exchange_target | default('ssh_key_exchange_target_undefined') }}"
+  gather_facts: false
+  become: true
+  # One host first, so that a mistake cannot lock out a whole environment
+  serial:
+    - 1
+    - "100%"
+  any_errors_fatal: true
+
+  vars:
+    # All finite-field methods of OpenSSH, also those that are off by default: an earlier setting on the host may have
+    # turned them on, and it would win over the drop-in below.
+    ssh_key_exchange_removed:
+      - diffie-hellman-group1-sha1
+      - diffie-hellman-group14-sha1
+      - diffie-hellman-group14-sha256
+      - diffie-hellman-group16-sha512
+      - diffie-hellman-group18-sha512
+      - diffie-hellman-group-exchange-sha1
+      - diffie-hellman-group-exchange-sha256
+    # Asks the running daemon, not its configuration files, so that a reload that did not happen is noticed. The client
+    # offers finite-field Diffie-Hellman only, and a daemon without it refuses before any authentication.
+    ssh_key_exchange_probe:
+      - ssh
+      - -F
+      - none
+      - -o
+      - "KexAlgorithms={{ ssh_key_exchange_removed | join(',') }}"
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout=10
+      - -o
+      - StrictHostKeyChecking=no
+      - -o
+      - UserKnownHostsFile=/dev/null
+      - localhost
+      - "true"
+    ssh_key_exchange_refused: no matching key exchange method found
+
+  tasks:
+    - name: Exclude finite-field Diffie-Hellman
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-key-exchange.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/sshd -t -f %s
+        content: |
+          # Ansible managed: Do not make changes here - they will be overwritten.
+          KexAlgorithms -diffie-hellman-*
+
+    - name: Ask the running SSH daemon for finite-field Diffie-Hellman
+      ansible.builtin.command:
+        argv: "{{ ssh_key_exchange_probe }}"
+      register: ssh_key_exchange_before
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Reload the SSH daemon
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+      when: ssh_key_exchange_refused not in ssh_key_exchange_before.stderr
+
+    # The connection from before the reload would stay usable even if new logins failed
+    - name: Close the connection of this run
+      ansible.builtin.meta: reset_connection
+
+    - name: Log in again
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Check that the running SSH daemon refuses finite-field Diffie-Hellman
+      ansible.builtin.command:
+        argv: "{{ ssh_key_exchange_probe }}"
+      register: ssh_key_exchange_after
+      changed_when: false
+      failed_when: ssh_key_exchange_refused not in ssh_key_exchange_after.stderr
+      when: not ansible_check_mode
