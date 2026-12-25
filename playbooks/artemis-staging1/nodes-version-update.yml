@@ -2,6 +2,7 @@
 - name: Setup Artemis Nodes
   hosts: artemis_staging1_nodes
   gather_facts: false
+  any_errors_fatal: true
   vars:
     artemis_version: # Unset artemis_version to ignore the initial version in group_vars
 

@@ -1,6 +1,14 @@
 ---
 - name: Setup Artemis Nodes
   hosts: artemis_production_nodes
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Require the release or WAR directory before configuring production nodes
+      ansible.builtin.assert:
+        that: artemis_version | default("", true) | length > 0
+        fail_msg: Supply -e artemis_version=<release-or-absolute-WAR-directory>.
+      tags: artemis
 
   roles:
     - role: ls1intum.artemis.storage_client
@@ -24,3 +32,4 @@
 
     - role: ls1intum.artemis.legal
       tags: legal
+      when: inventory_hostname not in groups['artemis_production_generation_workers']

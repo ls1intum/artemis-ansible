@@ -6,4 +6,10 @@
     - role: ls1intum.artemis.wireguard
       become: true
       vars:
-        wireguard_hostgroup: "{{ groups.artemis_production }}"
+        # A worker peers only with Valkey. Keep it out of the mesh of the other hosts.
+        wireguard_hostgroup: >-
+          {{ groups.artemis_production_valkey
+             if inventory_hostname in groups.artemis_production_generation_workers
+             else groups.artemis_production
+             if inventory_hostname in groups.artemis_production_valkey
+             else groups.artemis_production | reject('in', groups.artemis_production_generation_workers) | list }}
