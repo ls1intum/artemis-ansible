@@ -115,6 +115,8 @@ To deploy a release without role-specific WARs, for example for a rollback, add 
 
 > **YAML quoting (important for 2-segment tags):** when recording a 2-segment version inside a `group_vars` or `host_vars` file, always quote it: `artemis_version: "9.2"`. Without quotes YAML parses `9.2` as a float and `9.10` silently becomes `9.1`. Passing `-e artemis_version=9.2` on the command line (`key=value` form) is string-safe, but inline JSON/YAML-form extra-vars (`-e '{"artemis_version": 9.2}'`) still need explicit quoting.
 
+Helios deploys single commits to Test Server 1 and Staging 1 through the playbooks in `playbooks/helios-runner/`; see [their README](playbooks/helios-runner/README.md).
+
 ### Upgrading PostgreSQL to a New Major Version
 
 The `geerlingguy.postgresql` role installs packages and manages configuration but never
