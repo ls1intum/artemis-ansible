@@ -3,7 +3,7 @@ var_pyris_vault_path: artemis/data/test/pyris
 
 # The "Deploy to Pyris Test" workflow starts pull request images. Such an image keeps running until this playbook
 # changes docker.env or pyris-docker.sh.
-pyris_build_version: pyris-main-c3ed72ca6f2f33e40e84d7144654f2b8d7145bf4
+pyris_build_version: pyris-main-55cbc418b139d05da76877cf90474133fae9e8c9
 
 pyris_general_config:
   api_keys:
