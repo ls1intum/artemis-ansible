@@ -1,0 +1,18 @@
+---
+var_pyris_vault_path: artemis/data/production/pyris
+
+pyris_build_version: pyris-v3.10
+
+pyris_general_config:
+  api_keys:
+    # The secret that the Artemis production servers send
+    - token: "{{ lookup('hashi_vault', 'artemis/data/production/nodes')['iris_secret'] }}"
+  env_vars:
+    SENTRY_ENVIRONMENT: production
+  langfuse:
+    enabled: false
+  ingestion_worker:
+    capacity: 3
+  weaviate:
+    host: weaviate-prod.artemis.cit.tum.de
+    api_key: "{{ lookup('hashi_vault', 'artemis/data/production/nodes')['weaviate_apikey'] }}"

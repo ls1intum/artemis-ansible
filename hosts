@@ -145,6 +145,7 @@ weaviate-staging.artemis.cit.tum.de var_instance_name=weaviate-test var_weaviate
 ###############################
 [pyris]
 pyris-test.artemis.cit.tum.de
+pyris-prod.artemis.cit.tum.de
 
 ###############################
 # Artemis Staging 1

@@ -6,7 +6,7 @@
   # The Compose files and the Nginx configuration come from this commit of ls1intum/Pyris, independent of the deployed
   # image: a test image cannot change them.
   vars:
-    pyris_compose_revision: 8bc9473e8cc8b27e8f8a6ea56f8e9472efa9ff81
+    pyris_compose_revision: c3ed72ca6f2f33e40e84d7144654f2b8d7145bf4
     pyris_compose_checkout: "/opt/pyris/standalone/{{ pyris_compose_revision }}"
     # The names of the certificate files contain colons. Compose cannot mount such a path, so it gets links. They are
     # outside of the directory of the certificate client, which replaces the links in there.
