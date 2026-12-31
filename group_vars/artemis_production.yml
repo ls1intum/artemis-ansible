@@ -69,6 +69,21 @@ redirects:
 # stock log format at the next rollout.
 proxy_log_tls_details: true
 
+# Networks and HTTP user names whose connections the proxy closes without a response. The networks are blocked for HTTP
+# and for Git over SSH, the user names (Basic Authorization header) for HTTP only. Both lists were applied by hand first.
+# Without these variables the proxy role removes the blocks at the next rollout.
+proxy_blocked_ranges:
+  - "2602:feda::/32"
+  - "134.195.100.0/23"
+  - "67.159.48.0/24"
+  - "2605:8340::/32"
+  - "104.251.122.0/23"
+  - "207.32.216.0/22"
+  - "162.251.162.0/24"
+proxy_blocked_users:
+  - "buildjob_user"
+  - "buildjob"
+
 # TLS profile of the proxy: only algorithms that BSI TR-02102-2 (version 2026-01) or the NSA CNSA suite recommend.
 # The proxy runs Ubuntu 26.04 with OpenSSL 3.5; the hybrid and ML-KEM group names do not exist in OpenSSL 3.0, and
 # nginx does not start with a group name it does not know. Applied by hand on 2026-12-18, the same values as on the
