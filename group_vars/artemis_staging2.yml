@@ -94,3 +94,19 @@ artemis_rate_limit:
   exempt_addresses:
     - "131.159.89.112"
     - "2a09:80c0:89::112"
+
+##############################################################################
+# PostgreSQL version
+##############################################################################
+
+# Staging runs PostgreSQL 19 before production. These override artemis_prod_like_postgres.yml; remove them when
+# production is on 19 too. libpq-dev is not tied to the server version.
+postgresql_version: "19"
+postgresql_packages:
+  - postgresql-19
+  - postgresql-19-jit
+  - libpq-dev
+postgresql_data_dir: "/var/lib/postgresql/19/main"
+postgresql_bin_path: "/usr/lib/postgresql/19/bin"
+postgresql_config_path: "/etc/postgresql/19/main"
+postgresql_daemon: "postgresql@19-main"
