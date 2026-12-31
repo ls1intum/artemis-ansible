@@ -1,8 +1,6 @@
 ---
 artemis_server_url: "https://artemis.tum.de"
 
-artemis_version: "10.6"
-
 var_vault_group: "production"
 
 var_artemis_localvc_ssh_url: "ssh://git@artemis.tum.de:7921/"
@@ -10,6 +8,15 @@ var_artemis_localvc_ssh_url: "ssh://git@artemis.tum.de:7921/"
 artemis_deployment_user_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPNnP9Eew/8keXo5+3tc0cP1GsRYizBG69tK+7ozAdgj artemis@xcit.tum.de"
 
 artemis_database_host: "fcfe:0:0:0:0:0:d:2"
+
+# All exercise writers need the generation guard. Only core nodes coordinate workers.
+artemis_hyperion_exercise_generation_enabled: true
+artemis_aiworker_ids: ["production-generation-1"]
+
+# Persist worker ownership before admitting generation jobs.
+valkey_appendonly: true
+valkey_appendfsync: always
+valkey_maxmemory_policy: noeviction
 
 ##############################################################################
 # External Systems Configuration

@@ -234,11 +234,15 @@ node[1:4].production.artemis.cit.tum.de
 
 [artemis_production_buildagent]
 agent0[1:9].production.artemis.cit.tum.de
-agent[10:20].production.artemis.cit.tum.de
+agent[10:19].production.artemis.cit.tum.de
+
+[artemis_production_generation_workers]
+agent20.production.artemis.cit.tum.de
 
 [artemis_production_nodes:children]
 artemis_production_core
 artemis_production_buildagent
+artemis_production_generation_workers
 
 [artemis_production_db]
 postgres.production.artemis.cit.tum.de

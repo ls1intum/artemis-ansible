@@ -2,13 +2,12 @@
 - name: Setup Artemis Nodes
   hosts: artemis_production_nodes
   gather_facts: false
-  vars:
-    artemis_version: # Unset artemis_version to ignore the initial version in group_vars
+  any_errors_fatal: true
 
   pre_tasks:
     - name: Check artemis_version is set
       ansible.builtin.fail:
-        msg: "artemis_version is not set. Please set artemis_version with ansible-playbook -e artemis_version=VERSION or -e artemis_version=/path/to/artemis.war"
+        msg: "Supply -e artemis_version=<release-or-absolute-WAR-directory>."
       when: artemis_version is undefined or artemis_version is none or artemis_version == ""
 
   roles:

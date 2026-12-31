@@ -1,6 +1,8 @@
 ---
 - name: Setup Artemis Nodes
-  hosts: artemistests artemis_staging1_nodes artemis_staging2_nodes artemis_production_nodes !artemis_staging1_generation_workers
+  hosts: >-
+    artemistests artemis_staging1_nodes artemis_staging2_nodes artemis_production_nodes
+    !artemis_staging1_generation_workers !artemis_production_generation_workers
 
   roles:
     - role: ls1intum.artemis.legal
